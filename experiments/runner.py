@@ -1894,7 +1894,11 @@ def compute_metrics(
                 "candidate": candidate,
                 "target": name,
                 "estimate": per_fold_summary.get("median"),
-                "estimate_pooled": float(values.get(primary_key)) if primary_key in values else None,
+                "estimate_pooled": (
+                    None
+                    if values.get(primary_key) is None
+                    else float(values.get(primary_key))
+                ),
                 "all_incremental": {k: (None if values.get(k) is None else float(values[k])) for k in keys},
                 "per_fold": per_fold_rows,
                 "per_fold_summary": per_fold_summary,
