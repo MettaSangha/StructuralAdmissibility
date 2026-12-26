@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from experiments.analysis import future_perturbation_control
-from experiments.runner import _apply_sensitivity_spec, _build_acceptance
+from experiments.runner import _apply_sensitivity_spec, _build_acceptance, _compute_power
 from sa.data import synthetic_ohlcv
 
 
@@ -146,3 +146,26 @@ def test_future_perturbation_control_passes_for_synthetic_ohlc():
     assert result["status"] == "passed"
     assert all(c["status"] == "passed" for c in result["checks"])
     assert result["max_abs_diff"] == 0.0
+
+def test_compute_power_reads_metric_keyed_bootstrap_se():
+    """Regression: bootstrap SE is keyed by metric, so null MDEs must not occur."""
+    import math
+    from statistics import NormalDist
+
+    results = {
+        "primary_tests": [_primary_spec()],
+        "incremental": _incremental_with_pooled_estimate(),
+        "power": {},
+    }
+    cfg = {"inference": {"alpha": 0.05, "power_beta": 0.2}}
+    _compute_power(results, cfg)
+    entry = results["power"]["candidate|high_vol"]
+    expected_se = 0.01
+    expected_mde = (NormalDist().inv_cdf(1 - 0.05 / 2) + NormalDist().inv_cdf(1 - 0.2)) * expected_se
+    assert entry["bootstrap_se"] == pytest.approx(expected_se)
+    assert entry["mde_at_power"] == pytest.approx(expected_mde)
+    assert entry["note"] == (
+        "MDE is the minimum detectable incremental metric at the configured power, "
+        "from the bootstrap standard error. It is not a significance claim."
+    )
+    assert math.isfinite(entry["mde_at_power"])

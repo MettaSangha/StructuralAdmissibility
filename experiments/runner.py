@@ -2039,6 +2039,41 @@ def _build_acceptance(
     }
 
 
+def _compute_power(results: dict, cfg: dict) -> None:
+    """Fill results["power"] using each primary metric's bootstrap entry.
+
+    The bootstrap block is keyed by metric (``inc["bootstrap"][metric]["se"]``),
+    not by a top-level ``se``; reading the wrong key silently produced null MDEs.
+    """
+    beta = float(cfg["inference"]["power_beta"])
+    alpha = float(cfg["inference"]["alpha"])
+    for item in results.get("primary_tests", []):
+        key = item["key"]
+        inc = results.get("incremental", {}).get(key, {}) or {}
+        boot = inc.get("bootstrap", {}) or {}
+        metric_boot = boot.get(item["metric"], {}) if isinstance(boot, dict) else {}
+        se = metric_boot.get("se") if isinstance(metric_boot, dict) else None
+        if se is None and isinstance(boot, dict):
+            se = boot.get("se")
+        mde = None
+        if se is not None and math.isfinite(float(se)):
+            mde = float((_z_value(1 - alpha / 2) + _z_value(1 - beta)) * float(se))
+        results["power"][key] = {
+            "metric": item["metric"],
+            "n_oos": inc.get("n"),
+            "bootstrap_se": None if se is None else float(se),
+            "mde_at_power": mde,
+            "power_beta": beta,
+            "alpha": alpha,
+            "note": (
+                "MDE is the minimum detectable incremental metric at the configured power, "
+                "from the bootstrap standard error. It is not a significance claim."
+                if mde is not None
+                else "MDE not estimable (too few valid bootstrap replicates)"
+            ),
+        }
+
+
 def compute_metrics(
     table: PredictionTable,
     cfg: dict,
@@ -2299,29 +2334,7 @@ def compute_metrics(
     }
 
     # Power / MDE for each primary test.
-    for item in results["primary_tests"]:
-        key = item["key"]
-        inc = results["incremental"][key]
-        se = inc.get("bootstrap", {}).get("se")
-        beta = float(cfg["inference"]["power_beta"])
-        alpha = float(cfg["inference"]["alpha"])
-        mde = None
-        if se is not None and math.isfinite(float(se)):
-            mde = float((_z_value(1 - alpha / 2) + _z_value(1 - beta)) * float(se))
-        results["power"][key] = {
-            "metric": item["metric"],
-            "n_oos": inc.get("n"),
-            "bootstrap_se": None if se is None else float(se),
-            "mde_at_power": mde,
-            "power_beta": beta,
-            "alpha": alpha,
-            "note": (
-                "MDE is the minimum detectable incremental metric at the configured power, "
-                "from the bootstrap standard error. It is not a significance claim."
-                if mde is not None
-                else "MDE not estimable (too few valid bootstrap replicates)"
-            ),
-        }
+    _compute_power(results, cfg)
 
     # Primary test for the configured hypothesis, used by the acceptance gate.
     hypothesis = str(cfg["run"]["hypothesis"])
