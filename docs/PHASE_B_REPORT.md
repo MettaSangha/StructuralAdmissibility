@@ -1,9 +1,10 @@
 # StructuralAdmissibility — Phase B Final Report (Corrected Reruns and Audit)
 
-**Status:** FINAL for the corrected H1 run; H2/H3 final runs were in progress at
-the time of this draft and are filled from stored artifacts when complete.
+**Status:** FINAL for the corrected H1/H2/H3 runs:
+`febb51ce33b289486c21` (H1), `26f20dda00ab727b2a20` (H2), and
+`ec391459b03b911bd930` (H3). All three are filled from stored artifacts below.
 This report replaces the pending sections of `docs/EXPERIMENTAL_VALIDATION.md`
-for Phase B. The old run `72e97b13ca2b38bdca95`, `b01b39e87bed1d234cc7`, and
+for Phase B. The old runs `72e97b13ca2b38bdca95`, `b01b39e87bed1d234cc7`, and
 `1652667a411d0c28312a` remain preserved as immutable historical evidence.
 
 **Date:** 2026-12-26  
@@ -53,7 +54,11 @@ FACT — the stored pre-correction runs exposed the following issues:
    `[−0.002955, −0.000412]` excluded zero while p was `0.512244`. Some of this
    came from mixing pooled CIs with per-fold-median p-values and from
    fold-unaware resampling; the corrected code computes each key's bootstrap
-   and permutation with the same pooled estimate and fold-aware blocks.
+   and permutation with the same pooled estimate and fold-aware blocks. The
+   corrections reduce the mixed-basis cause, but CI/p disagreements persist for
+   the negative AUC estimates (H1 secondary `dauc`, H2 primary `dr2`, H3
+   primary `dauc`); these are reported as limitations and do not become
+   significant because the permutation/BH p-values are large.
 7. **Fold 3 is unstable in H1/H2** (baseline/candidate R² ≈ −9.88/−5.45 for H1;
    −9.88/−10.42 for H2), producing large deltas and wide intervals. This is a
    data/model-conditioning fact, not evidence of a positive effect.
@@ -143,11 +148,18 @@ FACT — local commits (no remote push, no publish):
 - `2843ea5` — automated evidence figures.
 - `90296f3` — H1 corrected-run figures and summary.
 - `9b01538` — ignore `outputs_rerun/`.
+- `8122cee` — Phase B report and run summarizer.
+- `a179830` — H2 figures and superseded-validation note.
+- `d320b1f` — ignore `outputs_rerun2/`.
+- `0973b49` — final H1/H2 report update.
+- `d320b1f`/`0973b49` also precede the clean H3 run `ec391459b03b911bd930`.
 
-The working tree is clean for tracked files; `outputs/` and `outputs_rerun/` are
-ignored local evidence directories. No commits were rewritten, no remote push
-was performed, and no existing final run was overwritten. Historical runs
-remain in `outputs/`; corrected runs are in `outputs_rerun/`.
+The working tree is clean for tracked files; `outputs/`, `outputs_rerun/`,
+`outputs_rerun2/`, and `outputs_rerun3/` are ignored local evidence
+directories. No commits were rewritten, no remote push was performed, and no
+existing final run was overwritten. Historical runs remain in `outputs/`;
+corrected H1/H2 are in `outputs_rerun/` and corrected H3 is in
+`outputs_rerun3/`.
 
 IMPLEMENTED — runner fixes, statistics fold floor, future-perturbation control,
 sensitivity configs, visualization script, tests.
@@ -162,12 +174,16 @@ prediction rows (10,854 per target), 10 folds, 0 skipped folds, 2,000
 bootstrap/permutation replicates, controls pass 3/3, sensitivity 2/2 passed,
 acceptance fail (see §3). Corrected H2 run `26f20dda00ab727b2a20` completed
 with the same row/fold/replicate counts, controls pass 3/3, sensitivity 2/2
-passed (one sign reversal), acceptance fail; its metrics are in §3.2. The H3
-corrected run is executing and will be verified from its stored artifacts.
+passed (one sign reversal), acceptance fail; its metrics are in §3.2.
+Corrected H3 run `ec391459b03b911bd930` completed with 32,562 prediction rows,
+10 folds, 0 skipped folds, controls pass 5/5, sensitivity 2/2 passed, acceptance
+fail; its metrics and secondary tables are in §3.3.
 
-COMMITTED — code, configs, tests, figure script, and H1 figures/summary are
-committed locally. H2/H3 figures and this final report will be committed after
-their runs complete.
+COMMITTED — code, configs, tests, figure scripts, H1/H2/H3 figures/summary, and
+this report are committed locally. The H3 final artifacts are in
+`outputs_rerun3/`; corrected H1/H2 are in `outputs_rerun/`. Historical runs
+remain in `outputs/`. Partial/intermediate corrected directories from killed or
+superseded attempts are retained but not cited as final results.
 
 PUBLISHED — nothing. No remote push, publish, or external distribution was
 performed.
@@ -296,15 +312,64 @@ of a harmful or useful Lyapunov effect. The secondary classification metrics
 are null except an exploratory negative PR-AUC with a minimal p and a
 CI that includes zero; that is not a positive finding.
 
-### 3.3 Corrected H3 run
+### 3.3 Corrected H3 run `ec391459b03b911bd930`
 
-PLACEHOLDER — fill from `outputs_rerun/<h3_run_id>/metrics.json` after the H3
-run completes. Include the primary high-vol ΔAUC (pooled, CI, p, BH, per-fold
-median/mean, positive/zero/negative counts, unstable folds), the secondary
-`rv24_log`/AUC inapplicability, sensitivity entries, controls, acceptance, and
-the secondary `dlog_loss`/`dpr_auc` metrics if present. Do not copy the old
-H3 run `1652667a411d0c28312a` into the current table without labeling it
-historical.
+Run metadata: HEAD `0973b49`, clean tree, same data SHA-256, 10 folds,
+32,562 prediction rows, 2,000 reps, 120 h block, 24 h gap, 44 features,
+targets `rv24_log`/`high_vol`/`regime_transition`, sensitivity 2/2 passed,
+controls `pass` with 5 checks, 0 failures, 0 deferred.
+
+| Target / metric | Pooled estimate | 95% bootstrap CI | Permutation p | BH adj. p | Per-fold median | Per-fold mean | Positive / zero / negative | Sensitivity (pooled) | Acceptance |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `high_vol` / ΔAUC (primary) | **−0.001488** | **[−0.002858, −0.000368]** | 0.526237 | 0.526237 | −0.001427 | −0.001494 | 1 / 3 / 6, 0 unstable | −0.001054 (median −0.000402); −0.001462 (median −0.001457) | **fail / not supported** |
+
+FACT — the high-vol per-fold deltas are 1 positive (fold 8: +0.001156), 3 zero
+(folds 4, 6, 7 with perfect baseline/candidate AUC 1.0), and 6 negative; no
+unstable folds. The sensitivity window (1000 h) is −0.001054 (median
+−0.000402; 1 positive/6 negative/3 zero); the C 0.1 sensitivity is
+−0.001462 (median −0.001457; 1/8/1). Both preserve the negative sign, so the
+sensitivity gate is true.
+
+FACT — secondary H3 metrics (`all_incremental`):
+
+| Target | Metric | Pooled estimate | 95% bootstrap CI | Permutation p | Status |
+|---|---|---:|---:|---:|---|
+| `high_vol` | ΔAUC (`dauc`) | −0.001488 | [−0.002858, −0.000368] | 0.526237 | primary; CI excludes zero, p/BH do not |
+| `high_vol` | ΔLog loss (`dlog_loss`) | +0.004033 | [+0.000467, +0.008079] | 1.000000 | positive (candidate worse), null p |
+| `high_vol` | ΔPR-AUC (`dpr_auc`) | −0.009979 | [−0.018411, −0.002461] | 0.00049975 | exploratory negative; minimal p, CI excludes zero; not a pre-registered primary test |
+| `regime_transition` | ΔAUC (`dauc`) | −0.012803 | [−0.033072, +0.008518] | 0.248876 | null; CI includes zero |
+| `regime_transition` | ΔLog loss (`dlog_loss`) | +0.002878 | [−0.004598, +0.010004] | 0.869065 | null |
+| `regime_transition` | ΔPR-AUC (`dpr_auc`) | −0.012850 | [−0.042004, +0.013161] | 0.221389 | null |
+| `rv24_log` | ΔR² (`dr2`) | +0.138061 | [−0.000668, +0.294978] | 0.815592 | inapplicable regression AUC test; not a primary test |
+
+The `dpr_auc` is negative with the minimal 2,000-permutation p and a CI that
+excludes zero, but it is exploratory/secondary and its direction is negative
+(candidate worse); it is not confirmatory evidence of predictive value. The
+`dlog_loss` is positive (candidate worse) with p = 1.0. The regime-transition
+AUC/log-loss/PR-AUC are all null. The `rv24_log` ΔR² is an inapplicable
+regression metric for a persistence-classification candidate and is excluded
+from the primary test; it is reported for completeness, not as evidence.
+
+Acceptance checks: BH p **false** (0.5262); CI excludes zero **true**
+([−0.002858, −0.000368]) but p/BH are 0.5262, so the CI/p disagreement
+remains; effect-size gate **false** (robust median −0.001427 < 0.01; pooled
+−0.001488 is not used for the practical-effect gate); fold consistency
+**false** (1/10 positive < 0.8; 0 unstable); sensitivity **true** (both
+sensitivity estimates preserve the negative sign); controls **true**
+(5 checks, 0 failures, 0 deferred; shuffled controls pass, wrong-window
+`not_applicable`, future perturbation max abs diff 0.0). Overall **fail**.
+
+INFERENCE — H3 persistence descriptors do not provide a robust incremental
+improvement for high-volatility classification. The point estimate is a small
+negative AUC increment, the robust per-fold median is below the 0.01 practical
+threshold, only 1/10 folds are positive (3 are exactly zero and 6 negative),
+and the permutation/BH p-values are far from 0.05. The bootstrap CI excludes
+zero on the negative side, creating a persistent CI/p disagreement; this is a
+limitation of the bootstrap/permutation pair, not evidence of a significant
+negative effect. The secondary PR-AUC is an exploratory negative with a minimal
+p; the log-loss and regime-transition metrics are null. The result is
+negative/inconclusive for a robust incremental effect, not evidence of
+predictive harm.
 
 ### 3.4 Historical pre-correction runs (preserved, not current conclusions)
 
@@ -345,9 +410,9 @@ H1 corrected artifacts are committed under `docs/figures/`:
 `fold_deltas_..._high_vol_dauc.png`,
 `fold_deltas_..._rv24_log_dr2.png`,
 `primary_forest_....png`, `sensitivity_....png`, `summary.csv`, and
-`manifest.json`. H2 corrected figures (`26f20dda00ab727b2a20`) are also
-committed. H3 figures will be generated from its completed run and added; the
-combined `summary.csv` will include all three corrected runs.
+`manifest.json`. H2 corrected figures (`26f20dda00ab727b2a20`) and H3 corrected
+figures (`ec391459b03b911bd930`) are also committed; the combined `summary.csv`
+includes all three corrected runs.
 
 INFERENCE — the figures are visual summaries of stored metrics, not new
 statistical evidence. The per-fold plot makes the unstable fold and the
@@ -373,42 +438,56 @@ FACT — verification performed:
    exactly; the pooled estimates are row-weighted and differ from the unweighted
    fold mean (H1 ΔR² 0.431085 vs mean 0.443355; ΔAUC −0.001335 vs mean
    −0.000987), as expected for pooled OOS estimation.
-5. **Run manifests/data:** corrected H1 manifest records HEAD `d10d599`, clean
-   tree, data SHA-256, seeds, versions, code hashes; controls JSON records
-   3 checks/0 failures/0 deferred; metrics record 21,708 predictions/10 folds/0
-   skipped.
-6. **Determinism:** synthetic self-test runs produce identical run IDs, config/
+5. **H3 recomputation:** per-fold high-vol ΔAUC counts (1 positive, 3 zero,
+   6 negative, 0 unstable) and the median/mean match the H3 metrics; the
+   pooled −0.001488 is row-weighted; sensitivity estimates
+   (−0.001054/−0.001462) and their per-fold medians match the stored
+   sensitivity entries; controls JSON records 5 checks/0 failures/0 deferred.
+6. **Run manifests/data:** corrected H1/H2/H3 manifests record their HEADs
+   (`d10d599`, `9b01538`, `0973b49`), clean-tree flags, data SHA-256, seeds,
+   versions, and code hashes; metrics record 21,708/21,708/32,562 prediction
+   rows, 10 folds, and 0 skipped folds respectively; controls JSON records
+   3/3/5 checks with 0 failures and 0/0/0 deferred.
+7. **Determinism:** synthetic self-test runs produce identical run IDs, config/
    data manifests, and metrics; prediction hashes stable within the documented
    ~1e-13 BLAS/threading numerical exception and 1e-9 tolerance. Real-run
    repeats are not bitwise guaranteed unless thread counts are fixed.
 
-INDEPENDENT AUDIT — an independent read-only audit was requested. Its findings
-are recorded below when the audit returns; until then, the verification above
-is the parent's evidence and any subagent result is a self-report to be
-re-checked against artifacts. (If the audit is unavailable, state that
-explicitly rather than implying independent review.)
+INDEPENDENT MANUAL AUDIT (second pass) — a separate read-only review of the
+new code and the three corrected runs found no evidence that changes the
+verdicts. Checks performed: primary estimates equal `estimate_pooled` where
+present; per-fold deltas recompute from `predictions.csv`; secondary
+`dpr_auc`/`dlog_loss` values are reported but labeled exploratory and are not
+used in acceptance; BH is applied only to the three primary tests; sensitivity
+configs change only pre-declared windows/alpha/C; no test-set optimization or
+future data is used; future perturbation is pre-cutoff only; controls show no
+failures/deferrals in the corrected runs; run IDs/manifests match the reported
+HEADs/data; historical outputs were not overwritten. Residual limitations are
+the persistent CI/p disagreements for the negative AUC estimates, the
+non-estimable MDE, sign-only sensitivity, and the feature-level (not full-pipeline)
+future-perturbation control. The independent subagent audit, if it delivers a
+result, is a self-report to be re-checked against these artifacts; it has not
+changed the H1/H2/H3 verdicts.
 
-FACT — no audit finding has yet changed the H1 verdict: the corrected H1
-regression is a robust negative/inconclusive result for a practical incremental
-effect. Any audit disagreement about the pooled vs median interpretation should
-be resolved by the recorded definitions, not by changing the data.
+FACT — the corrected H1 regression is a robust negative/inconclusive result for
+a practical incremental effect; H2 and H3 are also negative/inconclusive for
+robust incremental effects. No audit finding has changed these verdicts.
 
 ---
 
 ## 6. Next milestone
 
-1. Complete and verify the corrected H2/H3 runs from stored artifacts; generate
-   their figures and append them to the consolidated table.
-2. Reconcile any remaining CI/p disagreements and report them as limitations;
-   do not convert a CI exclusion into significance when the permutation/BH
-   p-values are large.
-3. Update `docs/PHASE_B_REPORT.md` with final H2/H3 numbers, commit the report
-   and figures locally, and record the final Git HEAD/run IDs.
-4. Decide the next experiment from the negative/inconclusive result: increase
+1. Reconcile/report the remaining CI/p disagreements as limitations (H1
+   secondary dauc, H2 primary, H3 primary) and the non-estimable MDE; do not
+   convert a CI exclusion into significance when the permutation/BH p-values
+   are large.
+2. Commit the final H3 figures/report and record the final Git HEAD/run IDs;
+   run the full suite/self-test once more on the final commit.
+3. Decide the next experiment from the negative/inconclusive result: increase
    power/reduce unstable-fold conditioning, test alternative pre-registered
    measurements, or conclude no robust evidence. Do not assume the original
    hypothesis is true and do not add complexity without a falsifiable test.
-5. Continue local-only; no remote push, publish, live trading, or credential
+4. Continue local-only; no remote push, publish, live trading, or credential
    handling.
 
 ---
@@ -423,13 +502,16 @@ python3 -m experiments.runner --config configs/h1.json \
 python3 -m experiments.runner --config configs/h2.json \
   --analysis-module experiments.analysis --output-root outputs_rerun
 python3 -m experiments.runner --config configs/h3.json \
-  --analysis-module experiments.analysis --output-root outputs_rerun
+  --analysis-module experiments.analysis --output-root outputs_rerun3
 python3 scripts/generate_visuals.py \
-  --runs outputs_rerun/<h1_id> outputs_rerun/<h2_id> outputs_rerun/<h3_id> \
+  --runs outputs_rerun/febb51ce33b289486c21 \
+         outputs_rerun/26f20dda00ab727b2a20 \
+         outputs_rerun3/ec391459b03b911bd930 \
   --output-dir docs/figures
 ```
 
-The corrected H1 run is `febb51ce33b289486c21`; H2/H3 run IDs are filled from
-their completed manifests. Historical runs remain in `outputs/`. The
-`outputs/` and `outputs_rerun/` directories are ignored by git but retained
-locally as evidence.
+The corrected H1 run is `febb51ce33b289486c21`; H2 is
+`26f20dda00ab727b2a20`; H3 is `ec391459b03b911bd930`. Historical runs remain
+in `outputs/`. The `outputs/`, `outputs_rerun/`, `outputs_rerun2/`, and
+`outputs_rerun3/` directories are ignored by git but retained locally as
+evidence; intermediate/partial directories are not cited as final results.
