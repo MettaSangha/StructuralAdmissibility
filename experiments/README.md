@@ -116,6 +116,11 @@ keys, numeric/timestamp coercion, and missing models/targets.
 
 - Fixed seeds: run seed for bootstrap, seed+1 for permutation, seed+2 for
   controls. HMM/random_state and model fitting use the run seed.
+- Causal family features are cached under `data/cache/features/` keyed by the
+  data SHA-256, sample stride, and enabled family configuration. The cache is a
+  derived artifact, is gitignored, and is ignored when its key/index/columns do
+  not match; delete it to force recomputation. The cache stores features, not
+  results.
 - The runner writes a run id from the effective config, canonical data SHA-256,
   and git HEAD. It records package versions, code paths, seeds, data manifest,
   artifact hashes, and warnings in `run_manifest.json`.

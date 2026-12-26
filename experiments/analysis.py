@@ -12,7 +12,12 @@ a value at time ``t`` uses data through ``t``.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
+import os
+import pickle
+from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
@@ -150,6 +155,83 @@ def _family_features(
     raise ValueError(f"unknown measurement family: {family!r}")
 
 
+FEATURE_CACHE_VERSION = "1"
+
+
+def _data_signature(full: pd.DataFrame) -> str:
+    """Stable hash of the canonical OHLCV columns and index."""
+    ohlcv = ["open", "high", "low", "close", "volume"]
+    values = pd.util.hash_pandas_object(full[ohlcv], index=True).values.tobytes()
+    return hashlib.sha256(values).hexdigest()
+
+
+def _family_config_payload(config: Mapping[str, Any]) -> dict[str, Any]:
+    enabled = {
+        str(name): dict(family_config)
+        for name, family_config in config.get("measurement", {}).get("families", {}).items()
+        if bool(family_config.get("enabled", False))
+    }
+    return {"stride_hours": int(config["measurement"]["stride_hours"]), "families": enabled}
+
+
+def _feature_cache_paths(
+    config: Mapping[str, Any], full: pd.DataFrame
+) -> tuple[Path, str]:
+    payload = {
+        "version": FEATURE_CACHE_VERSION,
+        "data_sha": _data_signature(full),
+        "families": _family_config_payload(config),
+    }
+    key = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    path = Path(__file__).resolve().parents[1] / "data/cache/features" / f"{key}.pkl"
+    return path, key
+
+
+def _load_feature_cache(
+    path: Path, full: pd.DataFrame, stride: int
+) -> tuple[pd.DataFrame, dict[str, list[str]]] | None:
+    if not path.exists():
+        return None
+    try:
+        with path.open("rb") as handle:
+            payload = pickle.load(handle)
+        if payload.get("version") != FEATURE_CACHE_VERSION:
+            return None
+        if payload.get("data_sha") != _data_signature(full):
+            return None
+        if int(payload.get("sample_stride", -1)) != int(stride):
+            return None
+        family_full = payload["family_full"]
+        if not family_full.index.equals(full.index):
+            return None
+        return family_full, dict(payload["candidate_columns"])
+    except (OSError, KeyError, pickle.PickleError, ValueError, TypeError):
+        return None
+
+
+def _write_feature_cache(
+    path: Path,
+    full: pd.DataFrame,
+    stride: int,
+    family_full: pd.DataFrame,
+    candidate_columns: Mapping[str, list[str]],
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "version": FEATURE_CACHE_VERSION,
+        "data_sha": _data_signature(full),
+        "sample_stride": int(stride),
+        "family_full": family_full,
+        "candidate_columns": dict(candidate_columns),
+    }
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("wb") as handle:
+        pickle.dump(payload, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    os.replace(tmp, path)
+
+
 def build_dataset(df: pd.DataFrame, config: Mapping[str, Any]) -> dict[str, Any]:
     """Build the full hourly frame and attach causal family features.
 
@@ -172,14 +254,23 @@ def build_dataset(df: pd.DataFrame, config: Mapping[str, Any]) -> dict[str, Any]
         raise ValueError("measurement.stride_hours must be positive")
     sample_index = full.index[::stride]
 
-    family_full = pd.DataFrame(index=full.index)
-    candidate_columns: dict[str, list[str]] = {}
-    for name, family_config in config.get("measurement", {}).get("families", {}).items():
-        if not bool(family_config.get("enabled", False)):
-            continue
-        features = _family_features(full, sample_index, name, family_config)
-        family_full.loc[sample_index, features.columns] = features.to_numpy(dtype=float)
-        candidate_columns[str(name)] = list(features.columns)
+    cache_path, cache_key = _feature_cache_paths(config, full)
+    cached = _load_feature_cache(cache_path, full, stride)
+    cache_hit = cached is not None
+    if cache_hit:
+        family_full, candidate_columns = cached  # type: ignore[assignment]
+    else:
+        family_full = pd.DataFrame(index=full.index)
+        candidate_columns = {}
+        for name, family_config in config.get("measurement", {}).get("families", {}).items():
+            if not bool(family_config.get("enabled", False)):
+                continue
+            features = _family_features(full, sample_index, name, family_config)
+            family_full.loc[sample_index, features.columns] = features.to_numpy(dtype=float)
+            candidate_columns[str(name)] = list(features.columns)
+        _write_feature_cache(
+            cache_path, full, stride, family_full, candidate_columns
+        )
 
     full["is_sample"] = False
     full.loc[sample_index, "is_sample"] = True
@@ -204,6 +295,11 @@ def build_dataset(df: pd.DataFrame, config: Mapping[str, Any]) -> dict[str, Any]
         "data_start": str(full.index.min()),
         "data_end": str(full.index.max()),
         "candidate_columns": candidate_columns,
+        "feature_cache": {
+            "path": str(cache_path),
+            "key": cache_key,
+            "hit": bool(cache_hit),
+        },
         "baseline_columns": list(BASELINE_COLUMNS),
         "model_feature_sets": {k: list(v) for k, v in MODEL_FEATURE_SETS.items()},
         "target_columns": dict(target_columns),
