@@ -134,7 +134,11 @@ Those partial dirs are preserved and are not results. The helper was fixed in
 `outputs_rerun6/` then completed all three, but its H3 acceptance used the
 regression ΔR² test because the primary test was still selected by target order
 before the configured metric; H3's correct primary is classification ΔAUC.
-That selection bug is fixed in `a6d7482`; `outputs_rerun7/` is the clean rerun.
+That selection bug is fixed in `a6d7482`; `outputs_rerun7/` then completed
+all three at `feefebb4` (H1 records `dirty=True` from report-only edits) and
+its H3 primary is the configured classification ΔAUC. Rerun7 reproduces
+rerun4's primary estimates, CIs, p/BH, per-fold medians/means, sensitivity,
+controls, and acceptance exactly, so it is the clean final evidence.
 
 ### A3. Remaining limitations / unknowns
 
@@ -159,8 +163,11 @@ UNKNOWN — (a) whether the pooled vs robust-median gap is driven by fold 3 alon
    classification target as the hypothesis primary; `outputs_rerun6/` completed
    but H3 used its regression ΔR² because the primary test was selected by
    target order. Both are fixed (`e7e389f`, `a6d7482`), and
-   `outputs_rerun7/` is the clean rerun. Byte-identical reproducibility
-   against rerun4 is not yet shown.
+   `outputs_rerun7/` completed all three and reproduces rerun4 exactly.
+   (k) bootstrap 95% CIs exclude zero for H2 and H3 while permutation p-values
+   are 0.638181 and 0.526237 (BH 0.757621/0.815592), and H1's CI includes zero;
+   the CI/test disagreement is unresolved and does not alter the acceptance
+   failures.
 
 INFERENCE — the corrected H1 run is a clean negative/inconclusive result for a
 robust incremental effect: the pooled ΔR² is large but its CI includes zero and
@@ -440,9 +447,10 @@ predictive harm.
 
 The MDE lookup bug (`1d02bd7`) was fixed and all three corrected experiments
 were rerun under the same configurations, data, folds, and 2,000 replicates.
-`outputs_rerun4/` is the final corrected evidence; the pre-fix corrected runs
-in `outputs_rerun/` and `outputs_rerun3/` are preserved and their primary
-results match.
+`outputs_rerun4/` was the corrected evidence after the MDE fix; the later
+rerun7 repeats it with the primary-test selection fix and is the clean final
+evidence. `outputs_rerun/` and `outputs_rerun3/` are preserved and their
+primary results match.
 
 | Run | HEAD | dirty | Primary pooled (95% CI) | p (BH) | Per-fold median | Mean | Positive / unstable | Sensitivity | Controls | Acceptance | MDE dr2 / dauc |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---|
@@ -482,6 +490,40 @@ disagreements were partly due to mixed estimate/p bases and fold-unaware
 resampling. The corrected runs are the current evidence; the old runs remain
 negative historical records.
 
+### 3.6 Clean rerun7 after primary-test selection fix
+
+`outputs_rerun7/` reran all three configurations at the clean head
+`feefebb4` (H1 was launched before two report-only commits and records
+`dirty=True` at `a6d7482`; H2/H3 are clean):
+
+| Run | HEAD | Primary (metric) | Pooled (95% CI) | p (BH) | Per-fold median | Mean | Positive / unstable | Acceptance |
+|---|---|---|---|---:|---:|---:|---:|---|
+| `6ee6493814fde1e1bb23` (H1) | `a6d7482c` | h1_geometry / rv24_log / dr2 | +0.431085 [−0.000302, +0.972489] | 0.753623 (0.753623) | +0.000301 | +0.443355 | 6/10, 1 unstable | fail |
+| `1ab3775a5d4bc77fb156` (H2) | `f08d6b55` | h2_lyapunov / rv24_log / dr2 | −0.0526427 [−0.115746, −0.000149] | 0.638181 (0.757621) | −0.000144 | −0.0541987 | 2/10, 1 unstable | fail |
+| `84bf0be905945516d04d` (H3) | `feefebb4` | h3_persistence / high_vol / dauc | −0.00148789 [−0.00285839, −0.000367969] | 0.526237 (0.815592) | −0.001427 | −0.00149432 | 1/10, 0 unstable | fail |
+
+FACT — rerun7 reproduces rerun4's three primary estimates, CIs, p/BH, per-fold
+medians, means, sensitivity estimates, control outcomes, and acceptance
+failures exactly. The only real fix is the summarizer/primary-selection:
+H3 now reports its configured classification ΔAUC (−0.00148789), not its
+regression ΔR² (0.138061, p 0.815592), and H1/H2 keep their configured
+regression ΔR². `scripts/summarize_runs.py` now selects the test matching the
+acceptance metric, so the summary table is not mislabeled again.
+
+INFERENCE — rerun7 is the clean final evidence. The rerun7 H1 manifest records
+`dirty=True` only because report edits were uncommitted when it launched; the
+code/config/data inputs are the same as rerun4 and the results match.
+
+### 3.7 Known statistical inconsistency
+
+H2 and H3 have bootstrap 95% CIs that exclude zero (−0.115746 to −0.000149;
+−0.00285839 to −0.000367969) while their permutation p-values are 0.638181
+and 0.526237, and BH-adjusted p-values 0.757621 and 0.815592. H1's CI includes
+zero and p 0.753623. The bootstrap CI and permutation/BH tests disagree for
+the negative H2/H3 results; this is a methodological issue to resolve before
+any claim that the CI itself is evidence. It does not change the acceptance
+failures (all three are p/BH non-significant and fail the effect gates).
+
 ---
 
 ## 4. Visual deliverables
@@ -508,6 +550,14 @@ includes all three corrected runs. Final rerun4 figures (`08dc731f83a9e471b534`,
 `808a60d5e5f1b20cf890`, `d23b032c621ecc22c49a`) are committed as well; the
 pre-fix corrected figures are retained for traceability. The combined summary
 contains both pre-fix and rerun4 rows.
+
+FACT — rerun7 figures were generated from `outputs_rerun7/` into
+`docs/figures_rerun7/` (14 artifacts: per-fold deltas, primary forests,
+sensitivity plots, `summary.csv`, `manifest.json`). The H3 summary includes
+both its dauc and dr2 tests, and its primary forest plots every target/metric,
+so the classification primary is visible alongside the regression result.
+`docs/figures_rerun7/summary.csv` contains H1/H2/H3 rows; H3's dauc row is
+−0.00148789 (p 0.526237), not the 0.138061 regression row.
 
 INFERENCE — the figures are visual summaries of stored metrics, not new
 statistical evidence. The per-fold plot makes the unstable fold and the
@@ -658,16 +708,13 @@ robust incremental effects. No audit finding has changed these verdicts.
 ## 6. Next milestone
 
 1. Reconcile/report the remaining CI/p disagreements as limitations (H1
-   secondary dauc, H2 primary, H3 primary). The MDE lookup bug is fixed in
-   `1d02bd7`; rerun4 MDEs are recorded in §3.4, so there is no longer a
-   non-estimable MDE from that bug. Pre-fix null-MDE metrics remain preserved
-   and labeled. Do not convert a CI exclusion into significance when the
-   permutation/BH p-values are large.
-2. `outputs_rerun6/` completed but H3 used its regression ΔR² because the
-   primary test was selected by target order; that is fixed in `a6d7482`.
-   `outputs_rerun7/` is the clean rerun. When it completes, record its run IDs
-   and substitute them as the final corrected evidence; rerun4–6 remain
-   preserved.
+   secondary dauc, H2 primary, H3 primary). Rerun7 MDEs are recorded in §3.6.
+   Do not convert a CI exclusion into significance when the permutation/BH
+   p-values are large.
+2. `outputs_rerun7/` completed all three and is the clean final evidence; it
+   reproduces rerun4 exactly. `outputs_rerun4/`–`outputs_rerun7/` remain
+   preserved as the correction history, and rerun6 remains as the intermediate
+   run that exposed the primary-selection bug.
 3. Decide the next experiment from the negative/inconclusive result: increase
    power/reduce unstable-fold conditioning, test alternative pre-registered
    measurements, or conclude no robust evidence. Do not assume the original
@@ -688,6 +735,10 @@ python3 -m experiments.runner --config configs/h2.json \
   --analysis-module experiments.analysis --output-root outputs_rerun
 python3 -m experiments.runner --config configs/h3.json \
   --analysis-module experiments.analysis --output-root outputs_rerun3
+python3 scripts/summarize_runs.py \
+  --runs outputs_rerun4/08dc731f83a9e471b534 \
+         outputs_rerun4/808a60d5e5f1b20cf890 \
+         outputs_rerun4/d23b032c621ecc22c49a
 python3 scripts/generate_visuals.py \
   --runs outputs_rerun/febb51ce33b289486c21 \
          outputs_rerun/26f20dda00ab727b2a20 \
@@ -696,7 +747,10 @@ python3 scripts/generate_visuals.py \
 ```
 
 The corrected H1 run is `febb51ce33b289486c21`; H2 is
-`26f20dda00ab727b2a20`; H3 is `ec391459b03b911bd930`. Historical runs remain
-in `outputs/`. The `outputs/`, `outputs_rerun/`, `outputs_rerun2/`, and
-`outputs_rerun3/` directories are ignored by git but retained locally as
+`26f20dda00ab727b2a20`; H3 is `ec391459b03b911bd930`. The clean final rerun7
+HIDs are `6ee6493814fde1e1bb23` (H1), `1ab3775a5d4bc77fb156` (H2), and
+`84bf0be905945516d04d` (H3). Historical runs remain in `outputs/`. The
+`outputs/`, `outputs_rerun/`, `outputs_rerun2/`, `outputs_rerun3/`,
+`outputs_rerun4/`, `outputs_rerun5/`, `outputs_rerun6/`, and
+`outputs_rerun7/` directories are ignored by git but retained locally as
 evidence; intermediate/partial directories are not cited as final results.

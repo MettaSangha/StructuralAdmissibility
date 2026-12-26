@@ -1,0 +1,24 @@
+{
+  "generated_from": [
+    "outputs_rerun7\\6ee6493814fde1e1bb23",
+    "outputs_rerun7\\1ab3775a5d4bc77fb156",
+    "outputs_rerun7\\84bf0be905945516d04d"
+  ],
+  "outputs": [
+    "docs\\figures_rerun7\\fold_deltas_6ee6493814fde1e1bb23_h1_geometry_high_vol_dauc.png",
+    "docs\\figures_rerun7\\fold_deltas_6ee6493814fde1e1bb23_h1_geometry_rv24_log_dr2.png",
+    "docs\\figures_rerun7\\primary_forest_6ee6493814fde1e1bb23.png",
+    "docs\\figures_rerun7\\sensitivity_6ee6493814fde1e1bb23.png",
+    "docs\\figures_rerun7\\fold_deltas_1ab3775a5d4bc77fb156_h2_lyapunov_high_vol_dauc.png",
+    "docs\\figures_rerun7\\fold_deltas_1ab3775a5d4bc77fb156_h2_lyapunov_rv24_log_dr2.png",
+    "docs\\figures_rerun7\\primary_forest_1ab3775a5d4bc77fb156.png",
+    "docs\\figures_rerun7\\sensitivity_1ab3775a5d4bc77fb156.png",
+    "docs\\figures_rerun7\\fold_deltas_84bf0be905945516d04d_h3_persistence_high_vol_dauc.png",
+    "docs\\figures_rerun7\\fold_deltas_84bf0be905945516d04d_h3_persistence_regime_transition_dauc.png",
+    "docs\\figures_rerun7\\fold_deltas_84bf0be905945516d04d_h3_persistence_rv24_log_dr2.png",
+    "docs\\figures_rerun7\\primary_forest_84bf0be905945516d04d.png",
+    "docs\\figures_rerun7\\sensitivity_84bf0be905945516d04d.png",
+    "docs\\figures_rerun7\\summary.csv"
+  ],
+  "note": "Figures are derived only from stored metrics.json/predictions.csv; they are not new statistical evidence."
+}
