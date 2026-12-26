@@ -9,3 +9,4 @@ dist/
 outputs/
 data/cache/
 .idea/
+outputs_rerun/
