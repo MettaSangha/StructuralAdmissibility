@@ -2411,7 +2411,13 @@ def execute(
             or t["candidate"].startswith(hypothesis.lower() + "_")
         ]
         if matching:
-            primary_spec = matching[0]
+            valid = [
+                t
+                for t in matching
+                if _finite_or_none(t.get("estimate")) is not None
+                and _finite_or_none(t.get("p_value")) is not None
+            ]
+            primary_spec = valid[0] if valid else matching[0]
         if primary_spec is not None:
             metrics["acceptance"] = _build_acceptance(
                 cfg,
