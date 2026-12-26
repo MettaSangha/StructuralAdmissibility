@@ -15,6 +15,11 @@ They do not use the forward 24-hour target.  Targets are computed separately in
 
 from __future__ import annotations
 
+import hashlib
+import json
+import math
+import pickle
+from pathlib import Path
 from typing import Iterable, Sequence
 
 import numpy as np
@@ -163,6 +168,67 @@ def h2_lyapunov_features(
     return out
 
 
+H3_CACHE_VERSION = "1"
+
+
+def _h3_window_cache_path(
+    full: pd.DataFrame,
+    sample_index: pd.DatetimeIndex,
+    window: int,
+    maxdim: int,
+) -> tuple[Path, str]:
+    required = ["log_return", "log_rv24_past", "log_volume_z"]
+    data_sha = hashlib.sha256(
+        pd.util.hash_pandas_object(full[required], index=True).values.tobytes()
+    ).hexdigest()
+    payload = {
+        "version": H3_CACHE_VERSION,
+        "data_sha": data_sha,
+        "window": int(window),
+        "maxdim": int(maxdim),
+        "n_samples": int(len(sample_index)),
+        "first": str(sample_index[0]) if len(sample_index) else "",
+        "last": str(sample_index[-1]) if len(sample_index) else "",
+    }
+    key = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    path = Path(__file__).resolve().parents[1] / "data/cache/features" / f"h3_{key}.pkl"
+    return path, key
+
+
+def _load_h3_window_cache(
+    path: Path,
+    sample_index: pd.DatetimeIndex,
+    columns: list[str],
+) -> pd.DataFrame | None:
+    if not path.exists():
+        return None
+    try:
+        with path.open("rb") as handle:
+            payload = pickle.load(handle)
+        cached = payload["features"]
+        if not cached.index.equals(sample_index):
+            return None
+        if list(cached.columns) != list(columns):
+            return None
+        return cached
+    except (OSError, KeyError, pickle.PickleError, ValueError, TypeError):
+        return None
+
+
+def _write_h3_window_cache(
+    path: Path,
+    features: pd.DataFrame,
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"version": H3_CACHE_VERSION, "features": features}
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("wb") as handle:
+        pickle.dump(payload, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    Path.replace(tmp, path)
+
+
 def h3_persistence_features(
     full: pd.DataFrame,
     sample_index: pd.DatetimeIndex,
@@ -207,6 +273,12 @@ def h3_persistence_features(
             for d in range(maxdim + 1)
             for suffix in descriptor_names
         ]
+        window_cols = cols + [f"h3_w{window}_invalid"]
+        cache_path, _ = _h3_window_cache_path(full, sample_index, window, maxdim)
+        cached = _load_h3_window_cache(cache_path, sample_index, window_cols)
+        if cached is not None:
+            out[window_cols] = cached.to_numpy(dtype=float)
+            continue
         rows = np.full((len(sample_index), len(cols)), np.nan, dtype=float)
         invalid = np.zeros(len(sample_index), dtype=float)
         for i, ts in enumerate(sample_index):
@@ -228,8 +300,10 @@ def h3_persistence_features(
                 invalid[i] = 1.0
                 continue
             rows[i, :] = features
-        out[[c for c in cols if not c.endswith("_invalid")]] = rows
-        out[f"h3_w{window}_invalid"] = invalid
+        window_frame = pd.DataFrame(rows, index=sample_index, columns=cols)
+        window_frame[f"h3_w{window}_invalid"] = invalid
+        out[window_cols] = window_frame.to_numpy(dtype=float)
+        _write_h3_window_cache(cache_path, window_frame)
     return out
 
 

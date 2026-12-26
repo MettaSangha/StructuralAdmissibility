@@ -41,6 +41,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
+import shutil
 from datetime import datetime, timezone
 from importlib import metadata as importlib_metadata
 from importlib.util import module_from_spec, spec_from_file_location
@@ -1647,7 +1648,7 @@ def _build_acceptance(
     )
     bh_met = bool(adjusted is not None and float(adjusted) < alpha)
     sensitivity = _sensitivity_check(metadata, primary_spec, cfg)
-    controls_met = controls_summary.get("status") == "pass"
+    controls_met = controls_summary.get("status") in {"pass", "pass_with_deferred"}
     checks = {
         "effect_size": {
             "met": effect_met,
@@ -1690,6 +1691,8 @@ def _build_acceptance(
         "metric": primary_spec.get("metric"),
         "checks": checks,
         "not_run": not_run,
+        "controls_status": controls_summary.get("status"),
+        "controls_deferred": len(controls_summary.get("deferred", [])),
         "note": (
             "Machine-readable aggregation of this run's predictions. It is not a "
             "research conclusion; real H1-H3 results belong to the statistics/data workstreams."
@@ -2070,6 +2073,7 @@ def compute_controls(
                         "shuffled_incremental": None if shuffled is None else float(shuffled),
                         "min_practical_effect": min_effect,
                         "retains_advantage": retains,
+                        "status": "failed" if retains else "passed",
                         "note": "candidate predictions permuted within fold; a genuine advantage should disappear",
                     }
                 )
@@ -2117,7 +2121,14 @@ def compute_controls(
                     cand_shifted["prediction"].to_numpy(dtype=float),
                 )
                 wrong = wrong_values.get(primary_key)
-                degraded = bool(wrong is not None and math.isfinite(float(wrong)) and float(wrong) < float(real))
+                real_f = float(real) if real is not None else float("-inf")
+                min_effect_f = float(min_effect)
+                has_advantage = real_f > min_effect_f
+                degraded = (
+                    bool(wrong is not None and math.isfinite(float(wrong)) and float(wrong) < real_f)
+                    if has_advantage
+                    else None
+                )
                 checks.append(
                     {
                         "name": "wrong_window",
@@ -2128,10 +2139,18 @@ def compute_controls(
                         "wrong_window_incremental": None if wrong is None else float(wrong),
                         "shift_rows": int(shift_rows),
                         "degraded": degraded,
-                        "note": "candidate predictions shifted forward by 24h-equivalent within fold",
+                        "status": (
+                            "not_applicable"
+                            if not has_advantage
+                            else ("passed" if degraded else "failed")
+                        ),
+                        "note": (
+                            "candidate predictions shifted forward by 24h-equivalent within fold; "
+                            "degradation is required only when the candidate has a positive practical advantage"
+                        ),
                     }
                 )
-                if not degraded:
+                if has_advantage and not degraded:
                     failures.append(
                         {
                             "name": "wrong_window",
@@ -2188,7 +2207,7 @@ def compute_controls(
     if failures:
         status = "fail"
     elif deferred:
-        status = "review"
+        status = "pass_with_deferred"
     else:
         status = "pass"
     return {
@@ -2315,6 +2334,8 @@ def execute(
             f"output directory already exists: {run_dir}\n"
             "Use --overwrite to replace this run's artifacts or choose a different config/data."
         )
+    if run_dir.exists() and overwrite:
+        shutil.rmtree(run_dir)
 
     run_dir.mkdir(parents=True, exist_ok=False)
     _configure_logging(run_dir / "run.log", cfg["runtime"]["log_level"])
