@@ -151,8 +151,10 @@ FACT — local commits (no remote push, no publish):
 - `8122cee` — Phase B report and run summarizer.
 - `a179830` — H2 figures and superseded-validation note.
 - `d320b1f` — ignore `outputs_rerun2/`.
+- `721b954` — ignore `outputs_rerun3/`.
 - `0973b49` — final H1/H2 report update.
-- `d320b1f`/`0973b49` also precede the clean H3 run `ec391459b03b911bd930`.
+- `224cb34` — H3 results, figures, and final Phase B report.
+- `d320b1f`/`0973b49`/`721b954` precede the clean H3 run `ec391459b03b911bd930`.
 
 The working tree is clean for tracked files; `outputs/`, `outputs_rerun/`,
 `outputs_rerun2/`, and `outputs_rerun3/` are ignored local evidence
