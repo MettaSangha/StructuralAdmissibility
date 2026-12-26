@@ -90,27 +90,33 @@ FACT — the working tree now contains:
   `estimate` with `estimate_per_fold_median`/`estimate_per_fold_mean` diagnostics;
   keyed primary-test p extraction; robust per-fold median practical-effect gate
   plus a fold-consistency gate (>= 80% positive folds, <= 20% unstable); configured
-  sensitivity analyses; `not_run` acceptance notes; self-test checks for primary
-  tests and pooled estimates.
+  sensitivity analyses with per-fold-median gating; `not_run` acceptance notes;
+  self-test checks for primary tests and pooled estimates; config-driven primary
+  metric selection with classification/regression validation; within-run BH scope;
+  `data_perturbation` timestamp exclusion; and true-range outlier reporting in
+  the data manifest.
 - `experiments/analysis.py`: `future_perturbation_control(df, config, seed)`,
   which perturbs only OHLCV/volume strictly after an 80%-history cutoff and
   recomputes enabled causal families at the last 50 pre-cutoff sample times,
   requiring NaN-pattern equality and max absolute difference <= 1e-12.
 - `experiments/fixtures/self_test_analysis.py`: exports the new control so the
   self-test exercises it.
-- `configs/h1.json`, `h2.json`, `h3.json`: `future_perturbation: required` and
-  explicit sensitivity specs (H1 512-window and alpha 0.1; H2 1000-window and
-  alpha 10; H3 1000-window and C 0.1).
+- `configs/h1.json`, `h2.json`, `h3.json`: `future_perturbation: required`,
+  `inference.bh_scope: "within_run"`, and explicit sensitivity specs (H1
+  512-window, alpha 0.1, and exclusion of the 2023-06-21T01:00Z bar; H2
+  1000-window, alpha 10, and the same exclusion; H3 1000-window, C 0.1, and the
+  same exclusion).
 - `tests/test_statistics.py`, `tests/test_runner_corrections.py`: regression
   tests for fold-short-block bootstrap/permutation, sensitivity application,
-  pooled-estimate reporting, robust effect gating, and a real-data
-  future-perturbation control.
+  per-fold-median sensitivity gating, config-driven primary metrics,
+  timestamp exclusion, pooled-estimate reporting, robust effect gating, and a
+  real-data future-perturbation control.
 - `scripts/generate_visuals.py`: deterministic figures/summary from stored
   metrics/predictions; no refitting.
 - `.gitignore`: `outputs_rerun/` so corrected-run working files are not
   mistaken for tracked changes.
 
-VERIFIED — `python3 -m pytest -q` → **76 passed, 8 warnings** in 8.14 s
+VERIFIED — `python3 -m pytest -q` → **79 passed, 8 warnings** in 8.00 s
 (persim non-finite death-time warnings); `--self-test` → **25/25 checks passed**,
 including “metrics has primary tests (n=2)”, “primary estimate is pooled”,
 controls shuffled/wrong-window/future-perturbation, and error paths.
@@ -119,21 +125,37 @@ controls shuffled/wrong-window/future-perturbation, and error paths.
 (12 columns), and H3 (22 columns). The new H1 run reports controls status
 `pass`, 3 checks, 0 failures, 0 deferred.
 
+RUN STATUS — `outputs_rerun5/` attempted the audit-fixed configs but H1/H2/H3
+all exited 5 after sensitivity, with
+`metrics.primary['H2'] is 'dr2', but the primary target is classification`
+(the helper treated every primary-flagged target as the hypothesis primary).
+Those partial dirs are preserved and are not results. The helper was fixed in
+`e7e389f` to use type-appropriate dauc/dr2 for the non-selected target;
+`outputs_rerun6/` is the clean rerun.
+
 ### A3. Remaining limitations / unknowns
 
 UNKNOWN — (a) whether the pooled vs robust-median gap is driven by fold 3 alone
-   or by other unstable folds in H2/H3 (all three corrected runs are complete;
-   pre-fix H3 run `ec391459b03b911bd930`); (b) the exact source of the remaining
-   CI/p disagreements for the secondary classification targets, and whether a
-   different block/permutation scheme changes them; (c) pre-fix MDE was null due
-   to the lookup bug; it is fixed in `1d02bd7` and the `outputs_rerun4/`
-   reruns populate it; (d) the
-   future-perturbation control is feature-level only; it does not prove the
-   full prediction pipeline is leak-free, although the runner's shuffled and
-   wrong-window controls plus the analysis boundary support the causal-feature
-   claim; (e) sensitivity is a sign/practical check, not a formal replication
-   with its own confidence interval; (f) whether a larger/cleaner sample or
-   different unstable-fold handling would change H1/H2.
+   or by other unstable folds in H2/H3; the pre-fix corrected runs are complete
+   (`febb51ce33b289486c21`, `26f20dda00ab727b2a20`, `ec391459b03b911bd930`),
+   and `outputs_rerun5/` is the post-audit-fix rerun; (b) the exact source of the
+   remaining CI/p disagreements for the secondary classification targets, and
+   whether a different block/permutation scheme changes them; (c) pre-fix MDE
+   was null due to the lookup bug; it is fixed in `1d02bd7` and the rerun4/5
+   reruns populate it; (d) the future-perturbation control is feature-level
+   only; it does not prove the full prediction pipeline is leak-free, although
+   the runner's shuffled and wrong-window controls plus the analysis boundary
+   support the causal-feature claim; (e) sensitivity is now gated on per-fold
+   medians and includes a bad-bar exclusion spec, but it remains a sign/practical
+   check, not a formal replication with its own confidence interval; (f) whether
+   a larger/cleaner sample or different unstable-fold handling would change
+   H1/H2; (g) the exact cause of the 2023-06-21T01:00Z high (bad exchange print
+   vs data entry) is UNKNOWN; it is flagged, not removed, and the exclusion
+   sensitivity tests its effect; (h) `outputs_rerun5/` failed all three runs
+   with exit 5 after sensitivity because the primary-metric helper treated the
+   classification target as the hypothesis primary; that is fixed in `e7e389f`,
+   and `outputs_rerun6/` is the clean rerun. Byte-identical reproducibility
+   against rerun4 is not yet shown.
 
 INFERENCE — the corrected H1 run is a clean negative/inconclusive result for a
 robust incremental effect: the pooled ΔR² is large but its CI includes zero and
@@ -168,6 +190,10 @@ FACT — local commits (no remote push, no publish):
 - `15096cc` — independent subagent audit findings and MDE-fix documentation.
 - `8e3f9d1` — final rerun4 run IDs, MDE values, and report completion.
 - `a4d36a4` — final rerun4 figures, verification counts, and report completion.
+- `59df95e` — per-fold-median sensitivity gate, config-driven primary metric,
+  data-perturbation exclusion, true-range manifest flag.
+- `e7e389f` — primary-metric fallback for secondary targets.
+- `721b954` — ignore `outputs_rerun3/`.
 - `d320b1f`/`0973b49`/`721b954` precede the clean H3 run `ec391459b03b911bd930`.
 
 The working tree is clean for tracked files; `outputs/`, `outputs_rerun/`,
@@ -570,6 +596,50 @@ non-null MDE, and the exact note.
 The docs label this, but the old scope/config mismatch for pooled vs per-fold
 estimates should be read as a scope issue, not as evidence against the
 hypotheses. No finding changes the H1/H2/H3 `fail`/acceptance outcomes.
+
+(f) **Sensitivity gate used pooled sign (fixed).** `_sensitivity_check` compared
+each sensitivity entry's pooled `estimate` with the pooled primary estimate and
+required only one same-sign entry. It ignored `per_fold_median`. For H1, the
+window sensitivity median is +3.851e-05 while the alpha sensitivity median is
+−2.492e-05, opposite the primary median +3.014e-04; the old gate still returned
+true from the pooled values (0.324322/0.301665). Fixed in `59df95e` to use
+per-fold medians when present and require every usable sensitivity entry to
+preserve the sign. The configs now also include a `data_perturbation`
+sensitivity that excludes the 2023-06-21T01:00Z bar. Reruns in
+`outputs_rerun5/` will populate the final sensitivity fields; rerun4 remains
+the pre-fix record.
+
+(g) **Primary metric was derived from the candidate prefix (fixed).**
+`_primary_metric_for_candidate` mapped `h1_*`/`h2_*` to dr2 and `h3_*` to dauc,
+so `configs.*.metrics.primary[hypothesis]` was decorative. Added
+`_primary_metric_for_target`, which uses the config value for the primary target,
+validates classification→dauc/regression→dr2, and raises on mismatch. The
+current configs agree with the prefix mapping, so rerun5 primary estimates are
+unchanged, but a future config mismatch now fails instead of silently selecting
+the wrong metric.
+
+(h) **BH scope/config mismatch (documented/aligned).** `bh_primary_hypotheses`
+lists H1–H3, but a single run applies BH only to its two targets. Added
+`inference.bh_scope: "within_run"` and made the manifest/report use it. Cross-
+hypothesis BH still requires a MULTI/combined run; this is a scope decision,
+not a result change.
+
+(i) **True-range outlier was not flagged (fixed).** The data audit's close-return
+rule missed the 2023-06-21T01:00Z bar (high 138070 vs ~28.8k close; true-range
+ratio ~990 vs next 58). `load_canonical_data` now records
+`extreme_true_range_outliers` (threshold 10× a 168-hour rolling median, max
+ratio, timestamps, "reported, not removed") in the data manifest. The bad bar is
+not deleted; the new `data_perturbation` sensitivity excludes that timestamp so
+the fold-3 failure mode can be tested. Rerun5 manifests should show count 1 and
+max ratio ~990; rerun4 manifests predate this check.
+
+(j) **Test/doc gaps (partially closed).** Added regression tests for per-fold
+median sensitivity reversal, config-driven primary metric, and timestamp
+exclusion; the suite is 79 tests (was 76). `docs/EXPERIMENTAL_VALIDATION.md`
+still contains the old `72e97b13ca2b38bdca95` numbers; it is marked superseded
+but should be updated/pointer-fixed so readers do not use stale results. The
+remaining UNKNOWNs from the audit (cause of the bad bar; byte-identical clean
+rerun; exact H2/H3 audit) are unchanged; rerun5 provides the clean rerun.
 
 FACT — the corrected H1 regression is a robust negative/inconclusive result for
 a practical incremental effect; H2 and H3 are also negative/inconclusive for
