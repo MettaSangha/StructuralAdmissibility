@@ -164,6 +164,9 @@ FACT — local commits (no remote push, no publish):
 - `224cb34` — H3 results, figures, and final Phase B report.
 - `1d02bd7` — fix power MDE lookup to read the metric-keyed bootstrap SE, plus
   regression test.
+- `5bdb28c` — ignore `outputs_rerun4/`.
+- `15096cc` — independent subagent audit findings and MDE-fix documentation.
+- `8e3f9d1` — final rerun4 run IDs, MDE values, and report completion.
 - `d320b1f`/`0973b49`/`721b954` precede the clean H3 run `ec391459b03b911bd930`.
 
 The working tree is clean for tracked files; `outputs/`, `outputs_rerun/`,
