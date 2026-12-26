@@ -181,12 +181,16 @@ model.
 
 ### Statistical inference
 
-- Block bootstrap: moving/stationary block bootstrap by time, block length 24 or
-  168 hours (config), 2,000 replications, fixed seed. Resample blocks of the
-  OOS prediction/target pairs, recompute the incremental metric, and report a
-  95% percentile CI.
+- Block bootstrap: moving/stationary block bootstrap over evaluation
+  observations, with block length 5 or 20 daily samples (equivalently 120 or
+  480 hours), 2,000 replications, fixed seed. Resample blocks of the OOS
+  prediction/target pairs, recompute the incremental metric, and report a 95%
+  percentile CI. Because evaluation uses non-overlapping 24-hour blocks, a
+  24-hour block would be a single observation and is not an appropriate
+  dependence block.
 - Permutation test: permute target blocks (or use a matched null) 2,000 times with
-  a fixed seed; report a two-sided p-value. Use a null that preserves temporal
+  a fixed seed; use block lengths of 5 or 20 daily observations, preserving the
+  evaluation grid; report a two-sided p-value. Use a null that preserves temporal
   dependence where possible.
 - Multiple testing: Benjamini–Hochberg across the three pre-registered primary
   tests (H1 ΔR², H2 ΔR², H3 ΔAUC). Secondary/sensitivity analyses are exploratory
