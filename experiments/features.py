@@ -104,6 +104,69 @@ def h1_geometry_features(
     return out
 
 
+H2_CACHE_VERSION = "1"
+
+
+def _h2_combo_cache_path(
+    full: pd.DataFrame,
+    sample_index: pd.DatetimeIndex,
+    window: int,
+    dimension: int,
+    delay: int,
+    saturation_drop: float,
+    statistic: str,
+) -> tuple[Path, str]:
+    data_sha = hashlib.sha256(
+        pd.util.hash_pandas_object(full[["log_return"]], index=True).values.tobytes()
+    ).hexdigest()
+    payload = {
+        "version": H2_CACHE_VERSION,
+        "data_sha": data_sha,
+        "window": int(window),
+        "dimension": int(dimension),
+        "delay": int(delay),
+        "saturation_drop": float(saturation_drop),
+        "statistic": str(statistic),
+        "n_samples": int(len(sample_index)),
+        "first": str(sample_index[0]) if len(sample_index) else "",
+        "last": str(sample_index[-1]) if len(sample_index) else "",
+    }
+    key = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    path = Path(__file__).resolve().parents[1] / "data/cache/features" / f"h2_{key}.pkl"
+    return path, key
+
+
+def _load_h2_combo_cache(
+    path: Path,
+    sample_index: pd.DatetimeIndex,
+    columns: list[str],
+) -> pd.DataFrame | None:
+    if not path.exists():
+        return None
+    try:
+        with path.open("rb") as handle:
+            payload = pickle.load(handle)
+        cached = payload["features"]
+        if not cached.index.equals(sample_index):
+            return None
+        if list(cached.columns) != list(columns):
+            return None
+        return cached
+    except (OSError, KeyError, pickle.PickleError, ValueError, TypeError):
+        return None
+
+
+def _write_h2_combo_cache(path: Path, features: pd.DataFrame) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"version": H2_CACHE_VERSION, "features": features}
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("wb") as handle:
+        pickle.dump(payload, handle, protocol=pickle.HIGHEST_PROTOCOL)
+    Path.replace(tmp, path)
+
+
 def h2_lyapunov_features(
     full: pd.DataFrame,
     sample_index: pd.DatetimeIndex,
@@ -140,6 +203,19 @@ def h2_lyapunov_features(
         for dimension in dimensions:
             prefix = f"h2_w{window}_d{dimension}"
             cols = [f"{prefix}_lyapunov", f"{prefix}_sufficient", f"{prefix}_invalid"]
+            cache_path, _ = _h2_combo_cache_path(
+                full,
+                sample_index,
+                window,
+                dimension,
+                delay,
+                saturation_drop,
+                statistic,
+            )
+            cached = _load_h2_combo_cache(cache_path, sample_index, cols)
+            if cached is not None:
+                out[cols] = cached.to_numpy(dtype=float)
+                continue
             rows = np.full((len(sample_index), 3), np.nan, dtype=float)
             for i, ts in enumerate(sample_index):
                 pos = index.get_loc(ts)
@@ -164,7 +240,9 @@ def h2_lyapunov_features(
                 rows[i, 1] = 1.0 if bool(estimate.sufficient) else 0.0
                 if not np.isfinite(rows[i, 0]):
                     rows[i, 2] = 1.0
-            out[cols] = rows
+            frame = pd.DataFrame(rows, index=sample_index, columns=cols)
+            out[cols] = frame.to_numpy(dtype=float)
+            _write_h2_combo_cache(cache_path, frame)
     return out
 
 

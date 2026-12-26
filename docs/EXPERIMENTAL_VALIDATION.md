@@ -107,20 +107,76 @@ length 120 hours.
 
 ### H1 — covariance geometry → forward 24h realized volatility
 
-PENDING — baseline vs candidate OOS R²/MAE/RMSE/Spearman; ΔR²; block-bootstrap 95%
-CI; permutation p; BH-adjusted p; sensitivity result; controls; fold count; event/
-sample counts; power/MDE.
+FACT — final runner run `fb896e18a4751caaf342` (HEAD `7ac5265`, clean tree) used
+10 configured folds, 10,854 OOS rows, no skipped folds, and all six configured
+models. Primary regression metric ΔR² (candidate `h1_geometry` minus
+`no_candidate`):
+
+- per-fold median **+0.000301**, mean **+0.443355**, 6/10 folds positive,
+  1 unstable fold (fold 3: baseline R² −9.8801, candidate −5.4465, ΔR² +4.4336);
+  the other nine folds are within ±0.002.
+- block-bootstrap 95% CI **[−0.000185, +1.076290]**, SE 0.286509, 2,000 valid
+  replicates; the interval is dominated by the unstable fold and is very wide.
+- permutation p = 0.639680; BH-adjusted p = 0.639680 (alpha 0.05).
+- controls: `pass_with_deferred` (2 checks, 0 failures, 1 deferred optional
+  future-perturbation control); the wrong-window check is not applicable
+  because the candidate has no positive practical advantage.
+- acceptance: **fail / not supported**; `sensitivity_stable` is `not_run`
+  because the analysis module did not report sensitivity results.
+- power/MDE: not estimable (“too few valid bootstrap replicates”); the wide CI
+  and one unstable fold mean the run is underpowered/ill-conditioned for a
+  small effect, not a clean null.
+- classification secondary: ΔAUC = 0.0 exactly (permutation p = 0.589205), while
+  per-model AUCs differ (candidate 0.983199 vs no-candidate 0.984534). The
+  zero incremental classification value is a metric-reconciliation issue for
+  the statistics workstream, not evidence of identical models.
+
+INFERENCE — the H1 regression result is inconclusive/negative for a robust
+incremental effect: the median per-fold ΔR² is essentially zero, the mean is
+driven by one unstable fold, and the bootstrap CI includes both zero and large
+positive values. The data do not establish H1 geometry as a robust incremental
+predictor. The classification secondary is degenerate in the aggregate and
+should not be interpreted until reconciled.
 
 ### H2 — rolling Lyapunov → forward 24h realized volatility
 
-PENDING — same table, plus Lyapunov estimator settings, sufficiency/missing rates,
-per-sample vs per-unit-time caveat, and sensitivity.
+FACT — final runner run `e2a7e7a338e82c0cfee2` (HEAD `7ac5265`; the working
+tree had doc-only edits at run time, while the analysis code was clean at that
+HEAD) used 10 folds, 10,854 OOS rows, no skipped folds, all six models. Primary
+ΔR²:
+
+- per-fold median **−0.000144**, mean **−0.054199**, 2/10 folds positive,
+  1 unstable fold (fold 3: baseline R² −9.8801, candidate −10.4188, ΔR²
+  −0.5387); the other nine folds are within ±0.0025.
+- block-bootstrap 95% CI **[−0.133129, −0.000238]**, SE 0.035461, 2,000 valid
+  replicates; the interval excludes zero only by a narrow lower bound and is
+  wide.
+- permutation p = 0.811594; BH-adjusted p = 0.811594 (alpha 0.05).
+- controls: `pass_with_deferred` (2 checks, 0 failures, 1 deferred optional
+  future-perturbation control); wrong-window not applicable (no positive
+  practical advantage).
+- acceptance: **fail / not supported**; `sensitivity_stable` is `not_run`.
+- power/MDE: not estimable (too few valid bootstrap replicates).
+- classification secondary: ΔAUC = 0.0 exactly (p = 0.740630), with per-model
+  AUCs differing (candidate 0.983950 vs no-candidate 0.984534); same
+  metric-reconciliation issue as H1.
+
+INFERENCE — H2 shows no robust incremental Lyapunov effect; the median is
+slightly negative, the mean is negative, and the bootstrap CI is wide with one
+unstable fold. The run is underpowered/ill-conditioned for a small effect. The
+classification aggregate is degenerate and unreconciled.
 
 ### H3 — topology descriptors → high-volatility / regime transition
 
-PENDING — baseline vs candidate AUC/PR-AUC/log loss/Brier; ΔAUC; CI; permutation p;
-BH-adjusted p; transition-label counts and power; H3 secondary results; controls;
-sensitivity.
+FACT — the H3 config, analysis path, feature builders, and self-test are
+implemented and validated; `--self-test` passes 23/23. A full H3 run was not
+completed within the tool's 600-second foreground limit: window 500 takes
+≈182 s, window 1000 exceeds 600 s, and the runner writes per-window/per-family
+feature caches so the work is resumable. No H3 predictions/metrics/controls
+were accepted as final; no H3 result is claimed.
+
+INFERENCE — H3 remains UNKNOWN pending a full run (or a documented compute
+budget/split). The per-window cache is an engineering aid, not a result.
 
 Include negative and inconclusive findings explicitly. Do not replace a null with
 “no effect” if the test was underpowered; report the MDE.
@@ -129,11 +185,28 @@ Include negative and inconclusive findings explicitly. Do not replace a null wit
 
 ## 6. Leakage, overfitting, and comparison validity
 
-PENDING — results of future-perturbation, shuffled-candidate, wrong-window, and
-train-only fitting controls; fold chronology/gap audit; scaler/PCA/HMM/threshold
-fit checks; multiple-comparison accounting; any evidence of leakage or invalid
-comparison. If a control fails, the corresponding result is invalid regardless of
-its point estimate.
+FACT — H1 and H2 both report `pass_with_deferred`: the shuffled-candidate
+control passes (the candidate's practical advantage does not survive permutation)
+and the wrong-window control is not applicable because the candidate has no
+positive practical advantage (ΔR² median ≈ 0); the optional future-perturbation
+control is deferred to the leakage/control workstream. There are 0 control
+failures in both runs. Fold chronology/gap metadata shows 10 completed folds and
+an observed 24-hour gap for each; no skipped folds or missing models. Train-only
+fitting is implemented in the analysis boundary (PCA/HMM/imputation/thresholds
+fit on training folds; candidate features are causal). No future-perturbation
+result is available because the optional control was deferred.
+
+The H1/H2 classification aggregates have a reconciliation issue: ΔAUC is exactly
+0.0 while per-model AUCs differ (H1 candidate 0.983199 vs no-candidate 0.984534;
+H2 candidate 0.983950 vs no-candidate 0.984534). The regression incremental
+metrics are the primary reported quantities. This must be resolved before any
+classification claim. H3 controls were not run because no H3 predictions were
+accepted.
+
+INFERENCE — no control failure invalidates the H1/H2 regression aggregates, but
+the deferred optional control and the unreconciled classification metric mean
+the H1/H2 evidence is not fully audited. The unstable fold (fold 3) and wide
+bootstrap intervals are material limitations.
 
 ---
 
@@ -148,22 +221,75 @@ issues and whether they change the H1–H3 verdicts.
 
 ## 8. Interpretation
 
-PENDING — a compact FACT/INFERENCE/HYPOTHESIS/UNKNOWN summary:
+FACT — H1 and H2 regression incremental effects are not robust: per-fold
+medians are +0.000301 (H1) and −0.000144 (H2); means (+0.443355, −0.054199)
+are driven by one unstable fold (fold 3); bootstrap 95% CIs are wide
+(H1 [−0.000185, +1.076290], H2 [−0.133129, −0.000238]); permutation/BH p-values
+are 0.639680/0.811594. Controls pass with a deferred optional future-
+perturbation control. Sensitivity is `not_run`; MDE is not estimable; the
+classification ΔAUC aggregate is exactly 0.0 despite differing per-model AUCs.
+H3 has no accepted result (full run not completed within the 600 s foreground
+limit; window 500 ≈182 s, window 1000 >600 s; per-window caches are resumable).
 
-- Which measurements, if any, have incremental OOS information.
-- Which are negative/inconclusive and why (power, instability, leakage, data).
-- What remains UNKNOWN and what experiment/artifact would resolve it.
-- Whether the results support, refute, or fail to test the original research
-  questions. Do not claim predictive superiority without OOS evidence.
+INFERENCE — the data do not support a robust incremental effect for H1 geometry
+or H2 Lyapunov on forward 24h realized volatility. The H1/H2 runs are
+underpowered/ill-conditioned for small effects (wide CIs, one unstable fold,
+MDE not estimable), so “no robust evidence” is the correct reading, not proof
+of no effect. The classification aggregates cannot support a claim until the
+ΔAUC reconciliation is resolved. H3 is UNKNOWN.
+
+HYPOTHESIS — the original hypothesis that these measurements add incremental
+out-of-sample information is not supported by the current regression evidence;
+it remains untested/refuted only to the extent of these runs and their
+limitations. The classification and H3 hypotheses remain unresolved.
+
+UNKNOWN — (a) whether a larger/cleaner sample or a different unstable-fold
+handling would change H1/H2; (b) the source of the classification ΔAUC = 0
+aggregate vs differing per-model AUCs; (c) why sensitivity is not reported;
+(d) H3 results and whether topology descriptors add incremental information;
+(e) the deferred future-perturbation control. Resolve by rerunning with a
+documented compute budget/split, fixing the classification aggregation, adding
+sensitivity, and completing the optional control.
 
 ---
 
 ## 9. Reproducibility
 
-PENDING — exact commands, environment/versions, data fingerprint, git HEAD,
-config hashes, seeds, run IDs, artifact paths, and repeat-run determinism check.
-State any warnings (including persim essential-class behavior) and whether they
-affect results.
+FACT — H1 final run `fb896e18a4751caaf342` at HEAD `7ac5265` (clean tree),
+10 folds, 10,854 OOS rows, 2,000 bootstrap/permutation replicates, data SHA-256
+`a9c9a0cbe49cb592e535ecfae2629dce6bff077dabe783d79bfc56298f42a2cb`. H2 final
+run `e2a7e7a338e82c0cfee2` at HEAD `7ac5265` (doc-only edits present at run
+time; analysis code clean at that HEAD), same data/folds/reps. Commands:
+
+```bash
+python3 -m experiments.runner --config configs/h1.json \
+  --analysis-module experiments.analysis --overwrite
+python3 -m experiments.runner --config configs/h2.json \
+  --analysis-module experiments.analysis --overwrite
+python3 -m experiments.runner --self-test
+python3 -m pytest -q
+```
+
+`--self-test` passes 23/23 (two synthetic runs, same run id, artifact
+completeness, control/deferred entries, prediction hash manifest, numerical
+determinism within 1e-9, and error paths: missing config exit 2, invalid config
+exit 2, missing data exit 4, missing analysis exit 3, existing output exit 2).
+The repository pytest suite passes **67/67** (8 warnings from persim's handling
+of infinite death times). Determinism: repeated synthetic runs produce identical
+config/data manifests and metrics; prediction hashes are stable with a maximum
+numeric difference ~1.94e-13 (BLAS/threading), documented as a numerical
+exception within the 1e-9 tolerance. Real-run repeats are not bitwise guaranteed
+unless thread counts are fixed.
+
+Warnings/notes: HMM convergence messages (delta ~1e-7 to 1e-8) and all-NaN
+median warnings occur in H2 feature/fit paths but did not change the reported
+primary aggregates; persim ignores infinite-death-time points in Wasserstein
+distances (used only by topology tests/helpers, not the H1/H2 regression
+primary). The H1/H2 classification aggregate ΔAUC = 0.0 is a reconciliation
+issue, not a determinism warning. H3 full run was not completed (600 s foreground
+limit); per-window caches are resumable. The H2 per-combo/per-window feature
+caches now make clean reruns practical; the final H2 run
+`e2a7e7a338e82c0cfee2` uses them.
 
 ---
 
