@@ -116,16 +116,17 @@ controls shuffled/wrong-window/future-perturbation, and error paths.
 ### A3. Remaining limitations / unknowns
 
 UNKNOWN — (a) whether the pooled vs robust-median gap is driven by fold 3 alone
-or by other unstable folds in H2/H3 (H2 is complete; H3 final run pending);
-(b) the exact source of the remaining CI/p disagreements for the secondary
-classification targets, and whether a different block/permutation scheme
-changes them; (c) MDE remains not estimable under the current 120 h
-block/10-fold design; (d) the future-perturbation control is feature-level
-only; it does not prove the full prediction pipeline is leak-free, although
-the runner's shuffled and wrong-window controls plus the analysis boundary
-support the causal-feature claim; (e) sensitivity is a sign/practical check,
-not a formal replication with its own confidence interval; (f) whether a
-larger/cleaner sample or different unstable-fold handling would change H1/H2.
+   or by other unstable folds in H2/H3 (all three corrected runs are complete;
+   H3 final run `ec391459b03b911bd930`); (b) the exact source of the remaining
+   CI/p disagreements for the secondary classification targets, and whether a
+   different block/permutation scheme changes them; (c) MDE remains not
+   estimable under the current 120 h block/10-fold design; (d) the
+   future-perturbation control is feature-level only; it does not prove the
+   full prediction pipeline is leak-free, although the runner's shuffled and
+   wrong-window controls plus the analysis boundary support the causal-feature
+   claim; (e) sensitivity is a sign/practical check, not a formal replication
+   with its own confidence interval; (f) whether a larger/cleaner sample or
+   different unstable-fold handling would change H1/H2.
 
 INFERENCE — the corrected H1 run is a clean negative/inconclusive result for a
 robust incremental effect: the pooled ΔR² is large but its CI includes zero and
