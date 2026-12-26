@@ -1922,18 +1922,14 @@ def _primary_metric_for_target(
         return "dauc" if target_type == "classification" else "dr2"
     configured = cfg.get("metrics", {}).get("primary", {}).get(hypothesis)
     if configured:
-        if target_type == "classification" and configured != "dauc":
-            raise IntegrityError(
-                f"metrics.primary[{hypothesis!r}] is {configured!r}, but the primary "
-                "target is classification; expected 'dauc'"
-            )
-        if target_type == "regression" and configured != "dr2":
-            raise IntegrityError(
-                f"metrics.primary[{hypothesis!r}] is {configured!r}, but the primary "
-                "target is regression; expected 'dr2'"
-            )
-        return str(configured)
-    return "dauc" if target_type == "classification" else _primary_metric_for_candidate(candidate)
+        expected = "dauc" if target_type == "classification" else "dr2"
+        if str(configured) == expected:
+            return str(configured)
+        # The config's primary metric belongs to the run's selected primary
+        # target; the other target still needs its type-appropriate metric.
+        # Do not raise for the secondary target just because the config names
+        # the hypothesis-level primary metric.
+    return "dauc" if target_type == "classification" else "dr2"
 
 
 def configured_targets(cfg: dict) -> list[dict[str, Any]]:

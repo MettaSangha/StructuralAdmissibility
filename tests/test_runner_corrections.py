@@ -6,7 +6,6 @@ import pytest
 
 from experiments.analysis import future_perturbation_control
 from experiments.runner import (
-    IntegrityError,
     _apply_data_perturbation,
     _apply_sensitivity_spec,
     _build_acceptance,
@@ -209,13 +208,14 @@ def test_sensitivity_uses_per_fold_median_not_pooled_sign():
 def test_primary_metric_comes_from_config_not_candidate_prefix():
     cfg = {"metrics": {"primary": {"H1": "dr2"}}}
     assert _primary_metric_for_target(cfg, "H1", "regression", "h3_candidate") == "dr2"
-    with pytest.raises(IntegrityError):
-        _primary_metric_for_target(
-            {"metrics": {"primary": {"H3": "dr2"}}},
-            "H3",
-            "classification",
-            "h3_candidate",
-        )
+    # A hypothesis-level config metric for the primary target does not force the
+    # other (secondary) target to use the wrong type-appropriate metric.
+    assert _primary_metric_for_target(
+        {"metrics": {"primary": {"H2": "dr2"}}}, "H2", "classification", "h2_candidate"
+    ) == "dauc"
+    assert _primary_metric_for_target(
+        {"metrics": {"primary": {"H3": "dauc"}}}, "H3", "regression", "h3_candidate"
+    ) == "dr2"
 
 
 def test_data_perturbation_excludes_configured_timestamps():
