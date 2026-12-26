@@ -36,12 +36,18 @@ def _run_row(run_dir: Path) -> dict[str, str]:
     git_meta = git_value if isinstance(git_value, dict) else {}
     controls = json.loads((run_dir / "controls.json").read_text()) if (run_dir / "controls.json").exists() else {}
     primary = None
+    acceptance_metric = (metrics.get("acceptance") or {}).get("checks", {}).get("effect_size", {}).get("metric")
     for item in metrics.get("primary_tests", []):
         if item.get("hypothesis") in {"H1", "H2", "H3"}:
+            if acceptance_metric and item.get("metric") != acceptance_metric:
+                continue
             primary = item
             break
     if primary is None and metrics.get("primary_tests"):
-        primary = metrics["primary_tests"][0]
+        for item in metrics["primary_tests"]:
+            if item.get("hypothesis") in {"H1", "H2", "H3"}:
+                primary = item
+                break
     if primary is None:
         return {"run": run_dir.name, "status": "no primary test"}
     key = primary["key"]
