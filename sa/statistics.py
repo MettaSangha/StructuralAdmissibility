@@ -406,8 +406,12 @@ def moving_block_bootstrap_incremental(
         fold_array = folds
         # A fold shorter than the block cannot support block resampling; use
         # the whole fold as one block and record the effective length below.
-        if np.min(np.bincount(fold_array)) < effective_block:
-            effective_block = int(np.min(np.bincount(fold_array)))
+        fold_sizes = np.asarray(
+            [np.count_nonzero(fold_array == f) for f in np.unique(fold_array)],
+            dtype=int,
+        )
+        if fold_sizes.size and int(fold_sizes.min()) < effective_block:
+            effective_block = int(fold_sizes.min())
 
     estimate = _bootstrap_delta(
         y, c, b, kind=kind, primary_metric=primary_metric, idx=np.arange(n)

@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression, Ridge
 
-from experiments.baselines import BaselineFitted, baseline_features, fit_baselines
+from experiments.baselines import BaselineFitted, baseline_features, causal_feature_frame, fit_baselines
 from experiments.features import (
     h1_geometry_features,
     h2_lyapunov_features,
@@ -734,6 +734,85 @@ def run_walk_forward(dataset: Mapping[str, Any] | Any, config: Mapping[str, Any]
         "predictions": predictions,
         "metadata": metadata_out,
         "skipped_folds": skipped,
+    }
+
+
+def future_perturbation_control(
+    df: pd.DataFrame,
+    config: Mapping[str, Any],
+    seed: int,
+) -> dict[str, Any]:
+    """Test causal feature construction by perturbing only future bars.
+
+    The control recomputes the enabled measurement families at the last 50
+    sample times before a cutoff.  Features at those times must be unchanged
+    when every OHLCV value strictly after the cutoff is perturbed.  This is a
+    feature-level leakage test; the runner's prediction-level controls cover
+    model/control behaviour.
+    """
+
+    full = _prepare_full(df, config)
+    full = causal_feature_frame(full)
+    if len(full) < 100:
+        return {"status": "failed", "reason": "too few rows for a future-perturbation control"}
+    cutoff = full.index[int(0.8 * (len(full) - 1))]
+    perturbed = full.copy()
+    future = perturbed.index > cutoff
+    if not future.any():
+        return {"status": "failed", "reason": "no future rows to perturb"}
+    for col in ("open", "high", "low", "close"):
+        perturbed.loc[future, col] = perturbed.loc[future, col].astype(float) * 1.01
+    perturbed.loc[future, "volume"] = perturbed.loc[future, "volume"].astype(float) * 1.05
+    perturbed = causal_feature_frame(perturbed)
+
+    stride = int(config["measurement"]["stride_hours"])
+    sample_index = pd.DatetimeIndex(full.index[::stride])
+    check_index = pd.DatetimeIndex(sample_index[sample_index < cutoff][-50:])
+    if check_index.empty:
+        return {"status": "failed", "reason": "no pre-cutoff sample times for the control"}
+
+    checks: list[dict[str, Any]] = []
+    for name, family_config in config.get("measurement", {}).get("families", {}).items():
+        if not bool(family_config.get("enabled", False)):
+            continue
+        try:
+            original = _family_features(full, check_index, name, family_config)
+            perturbed_features = _family_features(perturbed, check_index, name, family_config)
+        except Exception as exc:
+            checks.append({"name": str(name), "status": "failed", "error": str(exc)})
+            continue
+        common = [c for c in original.columns if c in perturbed_features.columns]
+        if not common:
+            checks.append({"name": str(name), "status": "failed", "reason": "no comparable feature columns"})
+            continue
+        diff = (original[common] - perturbed_features[common]).abs()
+        finite = diff.replace([np.inf, -np.inf], np.nan).dropna(how="all")
+        max_diff = float(finite.max().max()) if finite.size else 0.0
+        nan_equal = bool(original[common].isna().equals(perturbed_features[common].isna()))
+        status = "passed" if (max_diff <= 1e-12 and nan_equal) else "failed"
+        checks.append(
+            {
+                "name": str(name),
+                "status": status,
+                "max_abs_diff": max_diff,
+                "nan_pattern_equal": nan_equal,
+                "n_columns": len(common),
+                "n_samples": int(len(check_index)),
+            }
+        )
+
+    failures = [c for c in checks if c.get("status") != "passed"]
+    return {
+        "status": "passed" if not failures else "failed",
+        "checks": checks,
+        "failures": failures,
+        "cutoff": str(cutoff),
+        "n_checked_samples": int(len(check_index)),
+        "max_abs_diff": max([float(c.get("max_abs_diff", 0.0)) for c in checks], default=0.0),
+        "note": (
+            "Future-only perturbation; pre-cutoff causal features must be identical. "
+            "This is a feature-level leakage check."
+        ),
     }
 
 
