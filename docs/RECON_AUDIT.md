@@ -30,8 +30,9 @@ performed. APEX, PIOS, and unrelated repositories were not modified.
   (193 lines, 6,084 bytes), plus `.git`. No README, dependency manifest, tests,
   or experiment harness were present.
 - The working tree was clean before the new work. New `sa/`, `tests/`, `README.md`,
-  `pyproject.toml`, `requirements.txt`, and this report are local, uncommitted
-  additions at the time of writing.
+  `pyproject.toml`, `requirements.txt`, and this report were added locally and
+  committed as `5892d43` (“Add SA research package, tests, and reconnaissance
+  audit”); the working tree is clean (IDE metadata is ignored).
 - No push, force-push, history rewrite, or deletion was performed.
 
 ### 1.2 Original prototype: what it is
@@ -807,7 +808,8 @@ comparison; no complexity without measured information gain.
 **FACT (after work)**
 
 - `python3 -m compileall -q sa tests` passes.
-- `python3 -m pytest -q`: **67 passed, 8 warnings in 7.40s**.
+- `python3 -m pytest -q`: **67 passed, 8 warnings in ~8s** (last full run
+  8.11s; timing varies by machine load).
 - `import sa` works; version `0.1.0`; 70 public exports.
 - The quick-start snippet in `README.md` runs and produces a `(378, 15)` regime
   matrix for 500 synthetic rows with a 100-bar window.
@@ -819,8 +821,10 @@ comparison; no complexity without measured information gain.
 
 - Branch `main`; origin is the repository URL.
 - Audit-start commits: `b3d64ca`, `217c3b8`.
-- New files were uncommitted at audit start; local commits should be made only
-  after verification. No push, force-push, history rewrite, or deletion was done.
+- New files were uncommitted at audit start; they are committed locally as
+  `5892d43` (“Add SA research package, tests, and reconnaissance audit”). The
+  working tree is clean. No push, force-push, history rewrite, or deletion was
+  done.
 - The original `structural_admissibility.py` remains intact.
 
 ### 12.3 Recommended next execution sequence
