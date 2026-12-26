@@ -1,11 +1,11 @@
 # StructuralAdmissibility — Experimental Validation of H1–H3
 
-**Status:** IN PROGRESS — protocol pre-registered in `docs/EXPERIMENT_PROTOCOL.md`
-(commit `b1508cb`); worker integration and results are pending. This file is a
-living report and must not be treated as a result until every table is filled
-from stored artifacts.
+**Status:** SUPERSEDED for Phase B by `docs/PHASE_B_REPORT.md` (final corrected-run
+report). This file remains the historical pre-correction validation record;
+its PENDING sections are not current conclusions. Phase B reruns and audit
+findings are in `docs/PHASE_B_REPORT.md`.
 
-**Date:** 2026-12-26  
+**Date:** 2026-12-26
 **Repository:** `C:/Users/metta/Desktop/StructuralAdmissibility`  
 **Scope:** Predictive information only. No trading strategy, execution, live
 trading, or financial transactions.

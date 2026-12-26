@@ -1,12 +1,12 @@
 {
   "generated_from": [
-    "outputs_rerun\\febb51ce33b289486c21"
+    "outputs_rerun\\26f20dda00ab727b2a20"
   ],
   "outputs": [
-    "docs\\figures\\fold_deltas_febb51ce33b289486c21_h1_geometry_high_vol_dauc.png",
-    "docs\\figures\\fold_deltas_febb51ce33b289486c21_h1_geometry_rv24_log_dr2.png",
-    "docs\\figures\\primary_forest_febb51ce33b289486c21.png",
-    "docs\\figures\\sensitivity_febb51ce33b289486c21.png",
+    "docs\\figures\\fold_deltas_26f20dda00ab727b2a20_h2_lyapunov_high_vol_dauc.png",
+    "docs\\figures\\fold_deltas_26f20dda00ab727b2a20_h2_lyapunov_rv24_log_dr2.png",
+    "docs\\figures\\primary_forest_26f20dda00ab727b2a20.png",
+    "docs\\figures\\sensitivity_26f20dda00ab727b2a20.png",
     "docs\\figures\\summary.csv"
   ],
   "note": "Figures are derived only from stored metrics.json/predictions.csv; they are not new statistical evidence."
