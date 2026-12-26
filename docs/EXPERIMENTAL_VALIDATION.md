@@ -107,7 +107,7 @@ length 120 hours.
 
 ### H1 — covariance geometry → forward 24h realized volatility
 
-FACT — final runner run `22852656ba8e04ca6613` (HEAD `fe632ff`, clean tree) used
+FACT — final runner run `72e97b13ca2b38bdca95` (HEAD `0b3a068`, clean tree) used
 10 configured folds, 10,854 OOS rows, no skipped folds, and all six configured
 models. Primary regression metric ΔR² (candidate `h1_geometry` minus
 `no_candidate`):
@@ -140,7 +140,7 @@ should not be interpreted until reconciled.
 
 ### H2 — rolling Lyapunov → forward 24h realized volatility
 
-FACT — final runner run `cb51f5afbc95335a65a4` (HEAD `fe632ff`, clean tree) used 10 folds, 10,854 OOS rows, no skipped folds, all six models. Primary
+FACT — final runner run `b01b39e87bed1d234cc7` (HEAD `0b3a068`, clean tree) used 10 folds, 10,854 OOS rows, no skipped folds, all six models. Primary
 ΔR²:
 
 - per-fold median **−0.000144**, mean **−0.054199**, 2/10 folds positive,
@@ -166,15 +166,26 @@ classification aggregate is degenerate and unreconciled.
 
 ### H3 — topology descriptors → high-volatility / regime transition
 
-FACT — the H3 config, analysis path, feature builders, and self-test are
-implemented and validated; `--self-test` passes 23/23. A full H3 run was not
-completed within the tool's 600-second foreground limit: window 500 takes
-≈182 s, window 1000 exceeds 600 s, and the runner writes per-window/per-family
-feature caches so the work is resumable. No H3 predictions/metrics/controls
-were accepted as final; no H3 result is claimed.
+FACT — final H3 run `1652667a411d0c28312a` (HEAD `0b3a068`, clean tree)
+completed with 10 folds, 32,562 prediction rows, no skipped folds, all models,
+and controls `pass_with_deferred` (4 checks, 0 failures, 1 deferred optional
+control). The valid primary is the high-volume classification AUC
+(`h3_persistence|high_vol`, `dauc`): per-fold median **−0.001427**, mean
+**−0.001494**, 1/10 positive, 3 zero, 6 negative; block-bootstrap 95% CI
+**[−0.002955, −0.000412]**; block-permutation p = BH-adjusted p = **0.512244**.
+The point estimate is below the 0.01 practical-effect threshold. The inapplicable
+regression `rv24_log`/AUC test is excluded from `primary_tests` and acceptance.
+Sensitivity is `not_run`; MDE is not estimable. The runner log previously
+showed the inapplicable regression AUC test and a missing CI; those were fixed
+(null pooled estimate, valid-primary selection, metric-specific CI lookup).
 
-INFERENCE — H3 remains UNKNOWN pending a full run (or a documented compute
-budget/split). The per-window cache is an engineering aid, not a result.
+INFERENCE — H3 shows a small negative AUC increment that is not significant by
+the block-permutation test (p = 0.512) and is below the practical-effect
+threshold; the bootstrap CI excludes zero on the negative side. The CI/p
+disagreement and the `not_run` sensitivity/MDE limitations mean H3 is
+inconclusive/negative for a robust incremental effect, not evidence of
+predictive harm. The earlier background H3 exit 70 was the null pooled-estimate
+crash; it is fixed and the run above completes normally.
 
 Include negative and inconclusive findings explicitly. Do not replace a null with
 “no effect” if the test was underpowered; report the MDE.
@@ -226,37 +237,50 @@ are driven by one unstable fold (fold 3); bootstrap 95% CIs are wide
 are 0.639680/0.811594. Controls pass with a deferred optional future-
 perturbation control. Sensitivity is `not_run`; MDE is not estimable; the
 classification ΔAUC aggregate is exactly 0.0 despite differing per-model AUCs.
-H3 has no accepted result (full run not completed within the 600 s foreground
-limit; window 500 ≈182 s, window 1000 >600 s; per-window caches are resumable).
+H3 final run `1652667a411d0c28312a` (HEAD `0b3a068`, clean) reports a valid
+high-volume AUC primary: median ΔAUC **−0.001427**, mean **−0.001494**,
+1/10 positive, bootstrap 95% CI **[−0.002955, −0.000412]**, permutation/BH
+p = **0.512244**, below the 0.01 practical-effect threshold; controls
+`pass_with_deferred` (4 checks, 0 failures, 1 deferred), sensitivity `not_run`,
+MDE not estimable; acceptance fail. The inapplicable regression AUC test is
+excluded. The runner log/acceptance previously showed the inapplicable test
+and a missing CI; those were fixed (null pooled estimate, valid-primary
+selection, metric-specific CI lookup, selected-primary logging).
 
 INFERENCE — the data do not support a robust incremental effect for H1 geometry
 or H2 Lyapunov on forward 24h realized volatility. The H1/H2 runs are
 underpowered/ill-conditioned for small effects (wide CIs, one unstable fold,
 MDE not estimable), so “no robust evidence” is the correct reading, not proof
 of no effect. The classification aggregates cannot support a claim until the
-ΔAUC reconciliation is resolved. H3 is UNKNOWN.
+ΔAUC reconciliation is resolved. H3 shows a small negative AUC increment that
+is not significant by permutation (p = 0.512) and is below the practical
+threshold; the bootstrap CI excludes zero on the negative side, creating a
+CI/p disagreement. H3 is therefore inconclusive/negative for a robust incremental
+effect, not evidence of predictive harm.
 
 HYPOTHESIS — the original hypothesis that these measurements add incremental
 out-of-sample information is not supported by the current regression evidence;
 it remains untested/refuted only to the extent of these runs and their
-limitations. The classification and H3 hypotheses remain unresolved.
+limitations. The H1/H2 classification and H3 hypotheses remain unresolved.
 
 UNKNOWN — (a) whether a larger/cleaner sample or a different unstable-fold
 handling would change H1/H2; (b) the source of the classification ΔAUC = 0
 aggregate vs differing per-model AUCs; (c) why sensitivity is not reported;
-(d) H3 results and whether topology descriptors add incremental information;
-(e) the deferred future-perturbation control. Resolve by rerunning with a
-documented compute budget/split, fixing the classification aggregation, adding
-sensitivity, and completing the optional control.
+(d) the source of the H3 CI/p disagreement and whether a different block/permutation
+scheme changes the small negative AUC estimate; (e) the deferred
+future-perturbation control. Resolve by fixing the classification aggregation,
+adding sensitivity, reconciling CI/p, and completing the optional control.
 
 ---
 
 ## 9. Reproducibility
 
-FACT — H1 final run `22852656ba8e04ca6613` at HEAD `fe632ff` (clean tree),
+FACT — H1 final run `72e97b13ca2b38bdca95` at HEAD `0b3a068` (clean tree),
 10 folds, 10,854 OOS rows, 2,000 bootstrap/permutation replicates, data SHA-256
 `a9c9a0cbe49cb592e535ecfae2629dce6bff077dabe783d79bfc56298f42a2cb`. H2 final
-run `cb51f5afbc95335a65a4` at HEAD `fe632ff` (clean tree), same data/folds/reps. Commands:
+run `b01b39e87bed1d234cc7` at HEAD `0b3a068` (clean tree), same data/folds/reps.
+H3 final run `1652667a411d0c28312a` at HEAD `0b3a068` (clean tree), 10 folds,
+32,562 prediction rows, 44 features, 3 targets. Commands:
 
 ```bash
 python3 -m experiments.runner --config configs/h1.json \
@@ -283,10 +307,15 @@ median warnings occur in H2 feature/fit paths but did not change the reported
 primary aggregates; persim ignores infinite-death-time points in Wasserstein
 distances (used only by topology tests/helpers, not the H1/H2 regression
 primary). The H1/H2 classification aggregate ΔAUC = 0.0 is a reconciliation
-issue, not a determinism warning. H3 full run was not completed (600 s foreground
-limit); per-window caches are resumable. The H2 per-combo/per-window feature
-caches now make clean reruns practical; the final H2 run
-`cb51f5afbc95335a65a4` uses them.
+issue, not a determinism warning. H3 completed after fixing three runner
+defects found by a background run: a null pooled estimate crashed metrics
+(exit 70), an inapplicable regression AUC test could become the primary, and
+acceptance/log CI lookup assumed a flat bootstrap mapping. The final H3 run
+uses the high-volume AUC primary and reports a small negative, non-significant
+increment. The stale background H2 SIGTERM and the old `--overwrite` smoke
+failure were superseded by the clean final runs; current `--overwrite` was
+verified by the H1/H2/H3 reruns. The H2 per-combo/per-window feature caches
+make clean reruns practical; the final H2 run `b01b39e87bed1d234cc7` uses them.
 
 ---
 
