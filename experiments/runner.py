@@ -2518,7 +2518,17 @@ def execute(
         }
         write_json_atomic(run_dir / "run_manifest.json", manifest)
 
-        primary = metrics["primary_tests"][0] if metrics["primary_tests"] else None
+        acceptance = metrics.get("acceptance") or {}
+        primary = next(
+            (
+                t
+                for t in metrics["primary_tests"]
+                if t.get("candidate") == acceptance.get("candidate")
+                and t.get("target") == acceptance.get("target")
+                and t.get("metric") == acceptance.get("metric")
+            ),
+            metrics["primary_tests"][0] if metrics["primary_tests"] else None,
+        )
         if primary is not None:
             inc = metrics["incremental"][primary["key"]]
             LOG.info(
