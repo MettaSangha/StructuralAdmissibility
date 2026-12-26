@@ -111,16 +111,16 @@ controls shuffled/wrong-window/future-perturbation, and error paths.
 ### A3. Remaining limitations / unknowns
 
 UNKNOWN — (a) whether the pooled vs robust-median gap is driven by fold 3 alone
-or by other unstable folds in H2/H3 (H2/H3 final runs pending); (b) the exact
-source of the remaining CI/p disagreements for the secondary classification
-targets, and whether a different block/permutation scheme changes them;
-(c) MDE remains not estimable under the current 120 h block/10-fold design;
-(d) the future-perturbation control is feature-level only; it does not prove
-the full prediction pipeline is leak-free, although the runner's shuffled and
-wrong-window controls plus the analysis boundary support the causal-feature
-claim; (e) sensitivity is a sign/practical check, not a formal replication with
-its own confidence interval; (f) whether a larger/cleaner sample or different
-unstable-fold handling would change H1/H2.
+or by other unstable folds in H2/H3 (H2 is complete; H3 final run pending);
+(b) the exact source of the remaining CI/p disagreements for the secondary
+classification targets, and whether a different block/permutation scheme
+changes them; (c) MDE remains not estimable under the current 120 h
+block/10-fold design; (d) the future-perturbation control is feature-level
+only; it does not prove the full prediction pipeline is leak-free, although
+the runner's shuffled and wrong-window controls plus the analysis boundary
+support the causal-feature claim; (e) sensitivity is a sign/practical check,
+not a formal replication with its own confidence interval; (f) whether a
+larger/cleaner sample or different unstable-fold handling would change H1/H2.
 
 INFERENCE — the corrected H1 run is a clean negative/inconclusive result for a
 robust incremental effect: the pooled ΔR² is large but its CI includes zero and
@@ -160,8 +160,10 @@ row-weighted and differ from the unweighted fold mean by construction).
 VERIFIED — corrected H1 run `febb51ce33b289486c21` completed with 21,708
 prediction rows (10,854 per target), 10 folds, 0 skipped folds, 2,000
 bootstrap/permutation replicates, controls pass 3/3, sensitivity 2/2 passed,
-acceptance fail (see §3). H2/H3 corrected runs are executed next and will be
-verified from their stored artifacts.
+acceptance fail (see §3). Corrected H2 run `26f20dda00ab727b2a20` completed
+with the same row/fold/replicate counts, controls pass 3/3, sensitivity 2/2
+passed (one sign reversal), acceptance fail; its metrics are in §3.2. The H3
+corrected run is executing and will be verified from its stored artifacts.
 
 COMMITTED — code, configs, tests, figure script, and H1 figures/summary are
 committed locally. H2/H3 figures and this final report will be committed after
@@ -343,8 +345,9 @@ H1 corrected artifacts are committed under `docs/figures/`:
 `fold_deltas_..._high_vol_dauc.png`,
 `fold_deltas_..._rv24_log_dr2.png`,
 `primary_forest_....png`, `sensitivity_....png`, `summary.csv`, and
-`manifest.json`. H2/H3 figures will be generated from their completed runs and
-added; the combined `summary.csv` will include all three corrected runs.
+`manifest.json`. H2 corrected figures (`26f20dda00ab727b2a20`) are also
+committed. H3 figures will be generated from its completed run and added; the
+combined `summary.csv` will include all three corrected runs.
 
 INFERENCE — the figures are visual summaries of stored metrics, not new
 statistical evidence. The per-fold plot makes the unstable fold and the
