@@ -1909,17 +1909,25 @@ def compute_metrics(
                 "primary_metric": primary_key,
             }
             if spec["primary"]:
-                results["primary_tests"].append(
-                    {
-                        "key": key,
-                        "hypothesis": candidate.split("_", 1)[0].upper(),
-                        "candidate": candidate,
-                        "target": name,
-                        "metric": primary_key,
-                        "estimate": results["incremental"][key]["estimate"],
-                        "p_value": perm.get("p_value"),
-                    }
-                )
+                inc_payload = results["incremental"][key]
+                p_value = perm.get("p_value")
+                if (
+                    inc_payload.get("estimate") is not None
+                    and p_value is not None
+                    and math.isfinite(float(inc_payload["estimate"]))
+                    and math.isfinite(float(p_value))
+                ):
+                    results["primary_tests"].append(
+                        {
+                            "key": key,
+                            "hypothesis": candidate.split("_", 1)[0].upper(),
+                            "candidate": candidate,
+                            "target": name,
+                            "metric": primary_key,
+                            "estimate": inc_payload["estimate"],
+                            "p_value": p_value,
+                        }
+                    )
 
     # BH across the primary tests present in this run.
     pvalues = {
@@ -2537,8 +2545,8 @@ def execute(
                 primary["target"],
                 primary["metric"],
                 float(inc["estimate"]) if inc["estimate"] is not None else float("nan"),
-                inc.get("bootstrap", {}).get("ci_low"),
-                inc.get("bootstrap", {}).get("ci_high"),
+                inc.get("bootstrap", {}).get(primary["metric"], {}).get("ci_low"),
+                inc.get("bootstrap", {}).get(primary["metric"], {}).get("ci_high"),
                 primary.get("p_value"),
                 metrics["bh"]["adjusted"].get(primary["key"]),
             )
