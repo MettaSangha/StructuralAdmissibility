@@ -183,7 +183,8 @@
       "H1",
       "H2",
       "H3"
-    ]
+    ],
+    "bh_scope": "within_run"
   },
   "controls": {
     "shuffled_candidate": true,
@@ -197,7 +198,9 @@
       "id": "h1_window_512",
       "type": "family_windows",
       "family": "h1_geometry",
-      "windows": [512],
+      "windows": [
+        512
+      ],
       "description": "alternate H1 covariance window: 512 hours only"
     },
     {
@@ -206,6 +209,15 @@
       "path": "models.regularizer.alpha",
       "value": 0.1,
       "description": "ridge regularization sensitivity: alpha 0.1"
+    },
+    {
+      "id": "h1_exclude_20230621",
+      "type": "data_perturbation",
+      "operation": "exclude_timestamps",
+      "timestamps": [
+        "2023-06-21T01:00:00Z"
+      ],
+      "description": "exclude the 2023-06-21 01:00 UTC bar with implausible high (138070 vs ~28.8k close)"
     }
   ],
   "artifacts": {

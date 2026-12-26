@@ -947,6 +947,27 @@ def load_canonical_data(
     else:
         longest_gap = 0.0
 
+    # True-range plausibility: a high-price spike with a normal close can pass
+    # close-return audits.  Report it; do not remove it.  The 2023-06-21 01:00
+    # bar (high 138070 vs ~28.8k close) has a ~990x true-range ratio.
+    if len(df) > 1:
+        prev_close = df["close"].astype(float).shift(1)
+        true_range = np.maximum(
+            df["high"].astype(float) - df["low"].astype(float),
+            np.maximum((df["high"].astype(float) - prev_close).abs(),
+                       (df["low"].astype(float) - prev_close).abs()),
+        )
+        rolling_median = true_range.rolling(168, min_periods=24).median()
+        ratio = true_range / rolling_median.replace(0.0, np.nan)
+        true_mask = (ratio > 10.0) & rolling_median.notna() & np.isfinite(ratio)
+        true_outlier_times = df.index[true_mask]
+        true_outlier_count = int(true_mask.sum())
+        max_true_range_ratio = float(np.nanmax(ratio.to_numpy(dtype=float))) if np.isfinite(ratio.to_numpy(dtype=float)).any() else None
+    else:
+        true_outlier_times = []
+        true_outlier_count = 0
+        max_true_range_ratio = None
+
     horizon = int(cfg["target"]["regression"]["horizon_hours"])
     manifest: dict[str, Any] = {
         "source": {
@@ -982,6 +1003,14 @@ def load_canonical_data(
                 "median_log_return": median_ret,
                 "max_abs_log_return": float(np.max(np.abs(finite))),
                 "example_timestamps": [str(ts) for ts in outlier_times[:20]],
+                "treatment": "reported, not removed"
+            },
+            "extreme_true_range_outliers": {
+                "count": true_outlier_count,
+                "ratio_threshold": 10.0,
+                "rolling_window_hours": 168,
+                "max_ratio": max_true_range_ratio,
+                "example_timestamps": [str(ts) for ts in true_outlier_times[:20]],
                 "treatment": "reported, not removed",
             },
         },
@@ -1653,6 +1682,25 @@ def _sensitivity_configs(cfg: dict) -> list[dict[str, Any]]:
     return []
 
 
+def _apply_data_perturbation(df: pd.DataFrame, spec: Mapping[str, Any]) -> pd.DataFrame:
+    """Apply an in-memory data perturbation for sensitivity runs.
+
+    Only ``exclude_timestamps`` is implemented: the configured UTC timestamps are
+    removed from the supplied DataFrame, leaving the main run untouched.
+    """
+    operation = str(spec.get("operation", "exclude_timestamps"))
+    if operation != "exclude_timestamps":
+        raise NotImplementedError(f"data_perturbation operation {operation!r} is not implemented")
+    times = pd.to_datetime(spec["timestamps"], utc=True)
+    out = df.copy()
+    if isinstance(out.index, pd.DatetimeIndex):
+        return out.loc[~out.index.isin(times)]
+    if "timestamp" in out.columns:
+        timestamps = pd.to_datetime(out["timestamp"], utc=True)
+        return out.loc[~timestamps.isin(times)].copy()
+    raise ValueError("data_perturbation requires a DatetimeIndex or a timestamp column")
+
+
 def _apply_sensitivity_spec(cfg: dict, spec: Mapping[str, Any]) -> dict[str, Any]:
     """Return a deep copy of cfg with one sensitivity modification applied."""
 
@@ -1672,7 +1720,9 @@ def _apply_sensitivity_spec(cfg: dict, spec: Mapping[str, Any]) -> dict[str, Any
             node = node[part]
         node[parts[-1]] = value
     elif spec_type == "data_perturbation":
-        raise NotImplementedError("data_perturbation sensitivity is not implemented in this runner")
+        # Data rows are applied by _run_sensitivity via _apply_data_perturbation;
+        # the config itself needs no modification.
+        pass
     else:
         raise ValueError(f"unknown sensitivity type {spec_type!r}")
     return out
@@ -1700,7 +1750,12 @@ def _run_sensitivity(
         description = str(spec.get("description", sid))
         try:
             sens_cfg = _apply_sensitivity_spec(cfg, spec)
-            dataset = normalize_dataset(analysis.build_dataset(df, sens_cfg), sens_cfg)
+            sens_df = (
+                _apply_data_perturbation(df, spec)
+                if str(spec.get("type", "")) == "data_perturbation"
+                else df
+            )
+            dataset = normalize_dataset(analysis.build_dataset(sens_df, sens_cfg), sens_cfg)
             result = analysis.run_walk_forward(dataset, sens_cfg)
             preds = normalize_predictions(result, sens_cfg).frame
             estimate = _primary_incremental_estimate(preds, candidate, target_name, primary_key)
@@ -1848,6 +1903,39 @@ def _primary_metric_for_candidate(candidate: str) -> str:
     raise IntegrityError(f"cannot determine primary metric for candidate {candidate!r}")
 
 
+def _primary_metric_for_target(
+    cfg: dict,
+    hypothesis: str,
+    target_type: str,
+    candidate: str,
+    *,
+    is_primary: bool = True,
+) -> str:
+    """Resolve the primary metric from config, not from the candidate prefix.
+
+    The config's ``metrics.primary[hypothesis]`` is authoritative for the run's
+    primary target.  Secondary targets use the type-appropriate metric.  A
+    classification primary must be ``dauc`` and a regression primary ``dr2``;
+    a mismatch is a configuration error, not a silent fallback.
+    """
+    if not is_primary:
+        return "dauc" if target_type == "classification" else "dr2"
+    configured = cfg.get("metrics", {}).get("primary", {}).get(hypothesis)
+    if configured:
+        if target_type == "classification" and configured != "dauc":
+            raise IntegrityError(
+                f"metrics.primary[{hypothesis!r}] is {configured!r}, but the primary "
+                "target is classification; expected 'dauc'"
+            )
+        if target_type == "regression" and configured != "dr2":
+            raise IntegrityError(
+                f"metrics.primary[{hypothesis!r}] is {configured!r}, but the primary "
+                "target is regression; expected 'dr2'"
+            )
+        return str(configured)
+    return "dauc" if target_type == "classification" else _primary_metric_for_candidate(candidate)
+
+
 def configured_targets(cfg: dict) -> list[dict[str, Any]]:
     targets: list[dict[str, Any]] = []
     reg = cfg["target"]["regression"]
@@ -1884,7 +1972,12 @@ def configured_targets(cfg: dict) -> list[dict[str, Any]]:
     return targets
 
 
-def _sensitivity_check(metadata: Mapping[str, Any], spec: Mapping[str, Any], cfg: dict) -> dict[str, Any]:
+def _sensitivity_check(
+    metadata: Mapping[str, Any],
+    spec: Mapping[str, Any],
+    cfg: dict,
+    incremental: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     sensitivity = metadata.get("sensitivity")
     if not sensitivity:
         return {
@@ -1892,6 +1985,11 @@ def _sensitivity_check(metadata: Mapping[str, Any], spec: Mapping[str, Any], cfg
             "note": "analysis module did not report sensitivity results; protocol criterion 4 is not satisfied",
         }
     entries = list(sensitivity.values()) if isinstance(sensitivity, Mapping) else list(sensitivity)
+    key = str(spec["key"])
+    inc = (incremental or {}).get(key, {}) or {}
+    observed_pooled = float(spec["estimate"])
+    summary = inc.get("per_fold_summary") or {}
+    observed_median = _finite_or_none(summary.get("median"))
     matching = [
         e
         for e in entries
@@ -1904,22 +2002,45 @@ def _sensitivity_check(metadata: Mapping[str, Any], spec: Mapping[str, Any], cfg
             "met": "not_run",
             "note": "sensitivity metadata present but does not match the primary candidate/metric",
         }
-    observed = float(spec["estimate"])
     same_sign = 0
     reversed_count = 0
+    usable = 0
+    median_basis = True
     for entry in matching:
         value = _finite_or_none(entry.get("estimate"))
         if value is None:
             continue
-        if (value > 0 and observed > 0) or (value < 0 and observed < 0) or value == 0:
+        median = _finite_or_none(entry.get("per_fold_median"))
+        if median is not None:
+            value = median
+        else:
+            median_basis = False
+        usable += 1
+        reference = observed_median if observed_median is not None else observed_pooled
+        if (value > 0 and reference > 0) or (value < 0 and reference < 0) or value == 0:
             same_sign += 1
         else:
             reversed_count += 1
+    if usable == 0:
+        return {"met": "not_run", "note": "sensitivity estimates are not usable"}
     if reversed_count and same_sign == 0:
-        return {"met": False, "note": "all sensitivity estimates reverse the sign"}
-    if same_sign:
-        return {"met": True, "n_matching": len(matching), "note": "at least one sensitivity estimate preserves the sign"}
-    return {"met": "not_run", "note": "sensitivity estimates are not usable"}
+        return {
+            "met": False,
+            "n_matching": usable,
+            "note": "all sensitivity estimates reverse the sign",
+        }
+    if same_sign == usable:
+        basis_text = "per-fold medians" if median_basis else "pooled estimates"
+        return {
+            "met": True,
+            "n_matching": usable,
+            "note": f"all sensitivity {basis_text} preserve the sign",
+        }
+    return {
+        "met": False,
+        "n_matching": usable,
+        "note": "some sensitivity per-fold medians reverse the sign",
+    }
 
 
 def _build_acceptance(
@@ -1972,7 +2093,7 @@ def _build_acceptance(
         and (float(ci_low) > 0 or float(ci_high) < 0)
     )
     bh_met = bool(adjusted is not None and float(adjusted) < alpha)
-    sensitivity = _sensitivity_check(metadata, primary_spec, cfg)
+    sensitivity = _sensitivity_check(metadata, primary_spec, cfg, incremental)
     controls_met = controls_summary.get("status") in {"pass", "pass_with_deferred"}
     checks = {
         "effect_size": {
@@ -2101,7 +2222,11 @@ def compute_metrics(
         "targets": {},
         "incremental": {},
         "primary_tests": [],
-        "bh": {"scope": "within_run", "adjusted": {}, "tested": []},
+        "bh": {
+            "scope": str(cfg.get("inference", {}).get("bh_scope", "within_run")),
+            "adjusted": {},
+            "tested": [],
+        },
         "event_counts": {},
         "power": {},
         "acceptance": {},
@@ -2185,7 +2310,13 @@ def compute_metrics(
                 raise IntegrityError(f"could not align candidate {candidate!r} with no_candidate for target {name!r}")
             y, base, cand = aligned
             values = _incremental_values(y, base, cand)
-            primary_key = "dauc" if target_type == "classification" else _primary_metric_for_candidate(candidate)
+            primary_key = _primary_metric_for_target(
+                cfg,
+                str(cfg["run"]["hypothesis"]),
+                target_type,
+                candidate,
+                is_primary=bool(spec["primary"]),
+            )
             per_fold_rows: list[dict[str, Any]] = []
             for fold, group in sub[sub["model"].isin([candidate, "no_candidate"])].groupby("fold", sort=True):
                 cand_rows = group[group["model"] == candidate].sort_values("timestamp")
@@ -2239,7 +2370,13 @@ def compute_metrics(
                 ),
             }
             keys = [k for k in cfg["metrics"]["incremental"] if values.get(k) is not None and math.isfinite(float(values[k]))]
-            primary_key = "dauc" if target_type == "classification" else _primary_metric_for_candidate(candidate)
+            primary_key = _primary_metric_for_target(
+                cfg,
+                str(cfg["run"]["hypothesis"]),
+                target_type,
+                candidate,
+                is_primary=bool(spec["primary"]),
+            )
             fold_ids = _aligned_folds(sub, candidate)
             if fold_ids is None:
                 raise IntegrityError(

@@ -183,7 +183,8 @@
       "H1",
       "H2",
       "H3"
-    ]
+    ],
+    "bh_scope": "within_run"
   },
   "controls": {
     "shuffled_candidate": true,
@@ -197,7 +198,9 @@
       "id": "h3_window_1000",
       "type": "family_windows",
       "family": "h3_persistence",
-      "windows": [1000],
+      "windows": [
+        1000
+      ],
       "description": "alternate H3 persistence window: 1000 hours only"
     },
     {
@@ -206,6 +209,15 @@
       "path": "models.classifier.C",
       "value": 0.1,
       "description": "logistic regularization sensitivity: C 0.1"
+    },
+    {
+      "id": "h3_exclude_20230621",
+      "type": "data_perturbation",
+      "operation": "exclude_timestamps",
+      "timestamps": [
+        "2023-06-21T01:00:00Z"
+      ],
+      "description": "exclude the 2023-06-21 01:00 UTC bar with implausible high (138070 vs ~28.8k close)"
     }
   ],
   "artifacts": {

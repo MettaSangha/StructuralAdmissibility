@@ -1,10 +1,18 @@
 """Regression tests for runner metric/acceptance corrections and controls."""
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from experiments.analysis import future_perturbation_control
-from experiments.runner import _apply_sensitivity_spec, _build_acceptance, _compute_power
+from experiments.runner import (
+    IntegrityError,
+    _apply_data_perturbation,
+    _apply_sensitivity_spec,
+    _build_acceptance,
+    _compute_power,
+    _primary_metric_for_target,
+)
 from sa.data import synthetic_ohlcv
 
 
@@ -50,7 +58,7 @@ def test_acceptance_reports_pooled_estimate_but_gates_on_fold_median():
     incremental = _incremental_with_pooled_estimate()
     metadata = {
         "sensitivity": [
-            {"candidate": "candidate", "metric": "dauc", "estimate": 0.015}
+            {"candidate": "candidate", "metric": "dauc", "estimate": 0.015, "per_fold_median": 0.0}
         ]
     }
     controls = {"status": "pass", "deferred": []}
@@ -169,3 +177,57 @@ def test_compute_power_reads_metric_keyed_bootstrap_se():
         "from the bootstrap standard error. It is not a significance claim."
     )
     assert math.isfinite(entry["mde_at_power"])
+
+
+def test_sensitivity_uses_per_fold_median_not_pooled_sign():
+    """A pooled-positive sensitivity with a negative fold median must not pass."""
+    cfg = _acceptance_cfg()
+    incremental = _incremental_with_pooled_estimate()
+    incremental["candidate|high_vol"]["per_fold_summary"]["median"] = 0.02
+    metadata = {
+        "sensitivity": [
+            {
+                "candidate": "candidate",
+                "metric": "dauc",
+                "estimate": 0.015,
+                "per_fold_median": -0.01,
+            }
+        ]
+    }
+    result = _build_acceptance(
+        cfg,
+        _primary_spec(),
+        incremental,
+        {"candidate|high_vol": 0.02},
+        {"status": "pass", "deferred": []},
+        metadata,
+    )
+    assert result["checks"]["sensitivity_stable"]["met"] is False
+    assert "reverse" in result["checks"]["sensitivity_stable"]["note"]
+
+
+def test_primary_metric_comes_from_config_not_candidate_prefix():
+    cfg = {"metrics": {"primary": {"H1": "dr2"}}}
+    assert _primary_metric_for_target(cfg, "H1", "regression", "h3_candidate") == "dr2"
+    with pytest.raises(IntegrityError):
+        _primary_metric_for_target(
+            {"metrics": {"primary": {"H3": "dr2"}}},
+            "H3",
+            "classification",
+            "h3_candidate",
+        )
+
+
+def test_data_perturbation_excludes_configured_timestamps():
+    index = pd.date_range("2023-01-01", periods=5, freq="h", tz="UTC")
+    frame = pd.DataFrame({"close": np.arange(5.0)}, index=index)
+    out = _apply_data_perturbation(
+        frame,
+        {
+            "type": "data_perturbation",
+            "operation": "exclude_timestamps",
+            "timestamps": ["2023-01-01T02:00:00Z"],
+        },
+    )
+    assert len(out) == 4
+    assert pd.Timestamp("2023-01-01T02:00:00Z") not in out.index
