@@ -130,8 +130,11 @@ all exited 5 after sensitivity, with
 `metrics.primary['H2'] is 'dr2', but the primary target is classification`
 (the helper treated every primary-flagged target as the hypothesis primary).
 Those partial dirs are preserved and are not results. The helper was fixed in
-`e7e389f` to use type-appropriate dauc/dr2 for the non-selected target;
-`outputs_rerun6/` is the clean rerun.
+`e7e389f` to use type-appropriate dauc/dr2 for the non-selected target.
+`outputs_rerun6/` then completed all three, but its H3 acceptance used the
+regression ΔR² test because the primary test was still selected by target order
+before the configured metric; H3's correct primary is classification ΔAUC.
+That selection bug is fixed in `a6d7482`; `outputs_rerun7/` is the clean rerun.
 
 ### A3. Remaining limitations / unknowns
 
@@ -153,8 +156,10 @@ UNKNOWN — (a) whether the pooled vs robust-median gap is driven by fold 3 alon
    vs data entry) is UNKNOWN; it is flagged, not removed, and the exclusion
    sensitivity tests its effect; (h) `outputs_rerun5/` failed all three runs
    with exit 5 after sensitivity because the primary-metric helper treated the
-   classification target as the hypothesis primary; that is fixed in `e7e389f`,
-   and `outputs_rerun6/` is the clean rerun. Byte-identical reproducibility
+   classification target as the hypothesis primary; `outputs_rerun6/` completed
+   but H3 used its regression ΔR² because the primary test was selected by
+   target order. Both are fixed (`e7e389f`, `a6d7482`), and
+   `outputs_rerun7/` is the clean rerun. Byte-identical reproducibility
    against rerun4 is not yet shown.
 
 INFERENCE — the corrected H1 run is a clean negative/inconclusive result for a
@@ -193,6 +198,7 @@ FACT — local commits (no remote push, no publish):
 - `59df95e` — per-fold-median sensitivity gate, config-driven primary metric,
   data-perturbation exclusion, true-range manifest flag.
 - `e7e389f` — primary-metric fallback for secondary targets.
+- `a6d7482` — select the primary test by configured metric, not target order.
 - `721b954` — ignore `outputs_rerun3/`.
 - `d320b1f`/`0973b49`/`721b954` precede the clean H3 run `ec391459b03b911bd930`.
 
@@ -655,9 +661,11 @@ robust incremental effects. No audit finding has changed these verdicts.
    non-estimable MDE from that bug. Pre-fix null-MDE metrics remain preserved
    and labeled. Do not convert a CI exclusion into significance when the
    permutation/BH p-values are large.
-2. Completed: rerun4 is the final corrected evidence; this report and the code
-   are committed locally. The remaining work is the next experiment decision,
-   not another rerun of H1–H3 under these configs.
+2. `outputs_rerun6/` completed but H3 used its regression ΔR² because the
+   primary test was selected by target order; that is fixed in `a6d7482`.
+   `outputs_rerun7/` is the clean rerun. When it completes, record its run IDs
+   and substitute them as the final corrected evidence; rerun4–6 remain
+   preserved.
 3. Decide the next experiment from the negative/inconclusive result: increase
    power/reduce unstable-fold conditioning, test alternative pre-registered
    measurements, or conclude no robust evidence. Do not assume the original
