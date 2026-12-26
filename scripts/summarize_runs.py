@@ -32,6 +32,8 @@ def _block(mapping: Any, metric: str) -> dict[str, Any]:
 def _run_row(run_dir: Path) -> dict[str, str]:
     metrics = json.loads((run_dir / "metrics.json").read_text())
     manifest = json.loads((run_dir / "run_manifest.json").read_text()) if (run_dir / "run_manifest.json").exists() else {}
+    git_value = manifest.get("git")
+    git_meta = git_value if isinstance(git_value, dict) else {}
     controls = json.loads((run_dir / "controls.json").read_text()) if (run_dir / "controls.json").exists() else {}
     primary = None
     for item in metrics.get("primary_tests", []):
@@ -58,8 +60,8 @@ def _run_row(run_dir: Path) -> dict[str, str]:
     deferred = len(controls.get("deferred", []))
     return {
         "run": run_dir.name,
-        "head": str(manifest.get("git_head", "NA"))[:8],
-        "dirty": str(manifest.get("dirty", "NA")),
+        "head": str(git_meta.get("head", "NA"))[:8],
+        "dirty": str(git_meta.get("dirty", "NA")),
         "hypothesis": str(primary.get("hypothesis", "NA")),
         "candidate_target_metric": f"{primary.get('candidate')} | {primary.get('target')} / {metric}",
         "pooled": _f(inc.get("estimate_pooled", inc.get("estimate"))),
