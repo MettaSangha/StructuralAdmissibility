@@ -1,8 +1,10 @@
 # StructuralAdmissibility — Phase B Final Report (Corrected Reruns and Audit)
 
-**Status:** FINAL for the corrected H1/H2/H3 runs:
-`febb51ce33b289486c21` (H1), `26f20dda00ab727b2a20` (H2), and
-`ec391459b03b911bd930` (H3). All three are filled from stored artifacts below.
+**Status:** FINAL clean evidence: `outputs_rerun7/` — H1 `6ee6493814fde1e1bb23`,
+H2 `1ab3775a5d4bc77fb156`, H3 `84bf0be905945516d04d` — which reproduces
+rerun4 and the earlier corrected runs for all primary/sensitivity/control
+results; the only additions are the bad-bar exclusion sensitivity and H3
+`rv24_log` power row (§3.6). All run IDs are filled from stored artifacts below.
 This report replaces the pending sections of `docs/EXPERIMENTAL_VALIDATION.md`
 for Phase B. The old runs `72e97b13ca2b38bdca95`, `b01b39e87bed1d234cc7`, and
 `1652667a411d0c28312a` remain preserved as immutable historical evidence.
@@ -116,7 +118,7 @@ FACT — the working tree now contains:
 - `.gitignore`: `outputs_rerun/` so corrected-run working files are not
   mistaken for tracked changes.
 
-VERIFIED — `python3 -m pytest -q` → **80 passed, 8 warnings** in 8.30 s
+VERIFIED — `python3 -m pytest -q` → **80 passed, 8 warnings** in 7.35 s
 (persim non-finite death-time warnings); `--self-test` → **25/25 checks passed**,
 including “metrics has primary tests (n=2)”, “primary estimate is pooled”,
 controls shuffled/wrong-window/future-perturbation, and error paths.
@@ -206,7 +208,6 @@ FACT — local commits (no remote push, no publish):
   data-perturbation exclusion, true-range manifest flag.
 - `e7e389f` — primary-metric fallback for secondary targets.
 - `a6d7482` — select the primary test by configured metric, not target order.
-- `721b954` — ignore `outputs_rerun3/`.
 - `d320b1f`/`0973b49`/`721b954` precede the clean H3 run `ec391459b03b911bd930`.
 
 The working tree is clean for tracked files; `outputs/`, `outputs_rerun/`,
@@ -222,13 +223,14 @@ corrected evidence; pre-fix runs remain preserved.
 IMPLEMENTED — runner fixes, statistics fold floor, future-perturbation control,
 sensitivity configs, visualization script, tests.
 
-TESTED — 76 pytest tests; 25/25 self-test checks; real-data future-perturbation
+TESTED — 80 pytest tests; 25/25 self-test checks; real-data future-perturbation
 control for H1/H2/H3; independent recomputation of H1 per-fold deltas from
 `predictions.csv` (median/mean match the metrics exactly; pooled estimates are
 row-weighted and differ from the unweighted fold mean by construction); MDE
 regression test for the metric-keyed bootstrap SE.
 
-VERIFIED — post-MDE-fix rerun4 is the final corrected evidence:
+VERIFIED — post-MDE-fix rerun4 is the final evidence for the MDE fix, and
+rerun7 is the clean final after the primary-selection fix (§3.6):
 H1 `08dc731f83a9e471b534` (HEAD `1d02bd72`; dirty `True` because report edits
 were present at run start, while code/config/data HEAD is `1d02bd7`) completed
 with 21,708 prediction rows, 10 folds, 0 skipped folds, 2,000 reps, controls
@@ -242,15 +244,19 @@ controls pass 5/5, sensitivity 2/2, acceptance fail; MDE is
 0.0017911146 (dauc). The pre-fix corrected runs `febb51ce33b289486c21`,
 `26f20dda00ab727b2a20`, and `ec391459b03b911bd930` remain preserved; their
 primary/sensitivity/control results match rerun4, while their MDE fields are
-null from the lookup bug. See §3.4.
+null from the lookup bug. Rerun7 (`6ee6493814fde1e1bb23`,
+`1ab3775a5d4bc77fb156`, `84bf0be905945516d04d`) reproduces these primary/MDE
+results and is the clean final; see §3.4 and §3.6.
 
 COMMITTED — code, configs, tests, figure scripts, H1/H2/H3 figures/summary, and
-this report are committed locally. The final post-MDE-fix results are in
+this report are committed locally. The final clean evidence is in
+`outputs_rerun7/` (`6ee6493814fde1e1bb23`, `1ab3775a5d4bc77fb156`,
+`84bf0be905945516d04d`); the post-MDE-fix results are in
 `outputs_rerun4/` (`08dc731f83a9e471b534`, `808a60d5e5f1b20cf890`,
-`d23b032c621ecc22c49a`); pre-fix corrected runs remain in `outputs_rerun/` and
-`outputs_rerun3/`. Historical runs remain in `outputs/`. Partial/intermediate
-corrected directories from killed or superseded attempts are retained but not
-cited as final results.
+`d23b032c621ecc22c49a`); pre-fix corrected runs remain in `outputs_rerun/`
+and `outputs_rerun3/`. Historical runs remain in `outputs/`.
+Partial/intermediate corrected directories from killed or superseded attempts
+are retained but not cited as final results.
 
 PUBLISHED — nothing. No remote push, publish, or external distribution was
 performed.
@@ -502,9 +508,11 @@ negative historical records.
 | `1ab3775a5d4bc77fb156` (H2) | `f08d6b55` | h2_lyapunov / rv24_log / dr2 | −0.0526427 [−0.115746, −0.000149] | 0.638181 (0.757621) | −0.000144 | −0.0541987 | 2/10, 1 unstable | fail |
 | `84bf0be905945516d04d` (H3) | `feefebb4` | h3_persistence / high_vol / dauc | −0.00148789 [−0.00285839, −0.000367969] | 0.526237 (0.815592) | −0.001427 | −0.00149432 | 1/10, 0 unstable | fail |
 
-FACT — rerun7 reproduces rerun4's three primary estimates, CIs, p/BH, per-fold
-medians, means, sensitivity estimates, control outcomes, and acceptance
-failures exactly. The only real fix is the summarizer/primary-selection:
+FACT — rerun7 reproduces rerun4's three primary estimates, CIs, p/BH,
+per-fold medians, means, power/MDEs, control outcomes, and acceptance failures
+exactly. It additionally carries the pre-registered bad-bar exclusion sensitivity
+(`*_exclude_20230621`) and H3's `rv24_log` power row that rerun4 predates
+(see A3(i)); those are additions, not discrepancies. The only real fix is the summarizer/primary-selection:
 H3 now reports its configured classification ΔAUC (−0.00148789), not its
 regression ΔR² (0.138061, p 0.815592), and H1/H2 keep their configured
 regression ΔR². `scripts/summarize_runs.py` now selects the test matching the
@@ -570,7 +578,7 @@ estimate from the CI/p. Attractive graphs are not treated as proof.
 
 FACT — verification performed:
 
-1. **Test suite:** `python3 -m pytest -q` → 76 passed, 8 warnings (persim
+1. **Test suite:** `python3 -m pytest -q` → 80 passed, 8 warnings in 7.35 s (persim
    non-finite death-time warnings; non-fatal).
 2. **Self-test:** `python3 -m experiments.runner --self-test` → 25/25 checks
    passed, including primary tests present, pooled estimate equality,
@@ -694,8 +702,9 @@ Rerun7 manifests show count 86 / max 990.46; rerun4/5 predate this check.
 (j) **Test/doc gaps (partially closed).** Added regression tests for per-fold
 median sensitivity reversal, config-driven primary metric and primary-test
 selection, and timestamp exclusion; the suite is 80 tests (was 76). `docs/EXPERIMENTAL_VALIDATION.md`
-still contains the old `72e97b13ca2b38bdca95` numbers; it is marked superseded
-but should be updated/pointer-fixed so readers do not use stale results. The
+still contains the old `72e97b13ca2b38bdca95` numbers, but it already carries a
+SUPERSEDED status and a pointer to this report at its top; readers should use
+`PHASE_B_REPORT.md` for current conclusions. The
 remaining UNKNOWNs from the audit (cause of the bad bar; byte-identical clean
 rerun; exact H2/H3 audit) are unchanged; rerun5 provides the clean rerun.
 
