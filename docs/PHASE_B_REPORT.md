@@ -116,7 +116,7 @@ FACT — the working tree now contains:
 - `.gitignore`: `outputs_rerun/` so corrected-run working files are not
   mistaken for tracked changes.
 
-VERIFIED — `python3 -m pytest -q` → **79 passed, 8 warnings** in 8.00 s
+VERIFIED — `python3 -m pytest -q` → **80 passed, 8 warnings** in 8.30 s
 (persim non-finite death-time warnings); `--self-test` → **25/25 checks passed**,
 including “metrics has primary tests (n=2)”, “primary estimate is pooled”,
 controls shuffled/wrong-window/future-perturbation, and error paths.
@@ -636,12 +636,14 @@ ratio ~990 vs next 58). `load_canonical_data` now records
 `extreme_true_range_outliers` (threshold 10× a 168-hour rolling median, max
 ratio, timestamps, "reported, not removed") in the data manifest. The bad bar is
 not deleted; the new `data_perturbation` sensitivity excludes that timestamp so
-the fold-3 failure mode can be tested. Rerun5 manifests should show count 1 and
-max ratio ~990; rerun4 manifests predate this check.
+the fold-3 failure mode can be tested. The 10× flag is broad (86 bars in
+rerun7, including normal high-range volatility); the maximum ratio 990.46
+identifies the 2023-06-21T01:00Z bar, and a 100× threshold would isolate it.
+Rerun7 manifests show count 86 / max 990.46; rerun4/5 predate this check.
 
 (j) **Test/doc gaps (partially closed).** Added regression tests for per-fold
-median sensitivity reversal, config-driven primary metric, and timestamp
-exclusion; the suite is 79 tests (was 76). `docs/EXPERIMENTAL_VALIDATION.md`
+median sensitivity reversal, config-driven primary metric and primary-test
+selection, and timestamp exclusion; the suite is 80 tests (was 76). `docs/EXPERIMENTAL_VALIDATION.md`
 still contains the old `72e97b13ca2b38bdca95` numbers; it is marked superseded
 but should be updated/pointer-fixed so readers do not use stale results. The
 remaining UNKNOWNs from the audit (cause of the bad bar; byte-identical clean
