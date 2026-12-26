@@ -11,6 +11,7 @@ from experiments.runner import (
     _build_acceptance,
     _compute_power,
     _primary_metric_for_target,
+    _select_primary_spec,
 )
 from sa.data import synthetic_ohlcv
 
@@ -231,3 +232,29 @@ def test_data_perturbation_excludes_configured_timestamps():
     )
     assert len(out) == 4
     assert pd.Timestamp("2023-01-01T02:00:00Z") not in out.index
+
+
+def test_select_primary_spec_uses_configured_metric_not_target_order():
+    def test(key, candidate, metric):
+        return {
+            "key": key,
+            "candidate": candidate,
+            "metric": metric,
+            "target": "high_vol" if metric == "dauc" else "rv24_log",
+            "estimate": 0.01,
+            "p_value": 0.2,
+        }
+
+    h3_tests = [
+        test("h3|rv24_log", "h3_persistence", "dr2"),
+        test("h3|high_vol", "h3_persistence", "dauc"),
+    ]
+    h3_cfg = {"run": {"hypothesis": "H3"}, "metrics": {"primary": {"H3": "dauc"}}}
+    assert _select_primary_spec(h3_tests, h3_cfg)["metric"] == "dauc"
+
+    h1_tests = [
+        test("h1|rv24_log", "h1_geometry", "dr2"),
+        test("h1|high_vol", "h1_geometry", "dauc"),
+    ]
+    h1_cfg = {"run": {"hypothesis": "H1"}, "metrics": {"primary": {"H1": "dr2"}}}
+    assert _select_primary_spec(h1_tests, h1_cfg)["metric"] == "dr2"

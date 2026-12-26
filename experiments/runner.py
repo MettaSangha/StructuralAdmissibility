@@ -2191,6 +2191,37 @@ def _compute_power(results: dict, cfg: dict) -> None:
         }
 
 
+def _select_primary_spec(
+    primary_tests: list[dict], cfg: dict
+) -> dict | None:
+    """Select the test matching the hypothesis-level config primary metric.
+
+    Both a regression and a classification target can be present.  Selecting
+    merely the first valid test made H3 report its regression ΔR² instead of
+    its configured classification ΔAUC.  The config value is authoritative when
+    present; otherwise the first valid H-prefixed test is used.
+    """
+    hypothesis = str(cfg["run"]["hypothesis"])
+    configured = cfg.get("metrics", {}).get("primary", {}).get(hypothesis)
+    if hypothesis in {"H1", "H2", "H3"}:
+        matching = [
+            t for t in primary_tests if t["candidate"].startswith(hypothesis.lower() + "_")
+        ]
+    else:
+        matching = list(primary_tests)
+    if configured:
+        by_metric = [t for t in matching if t["metric"] == configured]
+        if by_metric:
+            return by_metric[0]
+    valid = [
+        t
+        for t in matching
+        if _finite_or_none(t.get("estimate")) is not None
+        and _finite_or_none(t.get("p_value")) is not None
+    ]
+    return valid[0] if valid else (matching[0] if matching else None)
+
+
 def compute_metrics(
     table: PredictionTable,
     cfg: dict,
@@ -2456,7 +2487,7 @@ def compute_metrics(
     }
     adjusted = _bh(pvalues)
     results["bh"] = {
-        "scope": "within_run",
+        "scope": str(cfg.get("inference", {}).get("bh_scope", "within_run")),
         "tested": list(adjusted),
         "adjusted": adjusted,
         "note": (
@@ -2470,25 +2501,7 @@ def compute_metrics(
     _compute_power(results, cfg)
 
     # Primary test for the configured hypothesis, used by the acceptance gate.
-    hypothesis = str(cfg["run"]["hypothesis"])
-    candidates = list(cfg["models"]["candidates"])
-    if hypothesis in {"H1", "H2", "H3"}:
-        prefix = hypothesis.lower()
-        matching = [t for t in results["primary_tests"] if t["candidate"].startswith(prefix + "_")]
-    elif hypothesis == "MULTI":
-        matching = list(results["primary_tests"])
-    else:
-        matching = list(results["primary_tests"])
-    # Prefer a primary test with a finite estimate/p-value.  A metric that is
-    # not applicable to a target (e.g. AUC on a regression target) must not be
-    # selected merely because it appears first.
-    valid = [
-        t
-        for t in matching
-        if _finite_or_none(t.get("estimate")) is not None
-        and _finite_or_none(t.get("p_value")) is not None
-    ]
-    primary_spec = valid[0] if valid else (matching[0] if matching else None)
+    primary_spec = _select_primary_spec(results["primary_tests"], cfg)
     if primary_spec is not None:
         controls_summary = _controls_placeholder()
         results["acceptance"] = _build_acceptance(
@@ -2914,22 +2927,7 @@ def execute(
         controls = compute_controls(table, cfg, analysis, df, logger=logger)
         controls["run_id"] = run_id
         # Fill the acceptance block now that controls are known.
-        primary_spec = None
-        hypothesis = str(cfg["run"]["hypothesis"])
-        matching = [
-            t
-            for t in metrics["primary_tests"]
-            if hypothesis in {"MULTI", "NONE"}
-            or t["candidate"].startswith(hypothesis.lower() + "_")
-        ]
-        if matching:
-            valid = [
-                t
-                for t in matching
-                if _finite_or_none(t.get("estimate")) is not None
-                and _finite_or_none(t.get("p_value")) is not None
-            ]
-            primary_spec = valid[0] if valid else matching[0]
+        primary_spec = _select_primary_spec(metrics["primary_tests"], cfg)
         if primary_spec is not None:
             metrics["acceptance"] = _build_acceptance(
                 cfg,
