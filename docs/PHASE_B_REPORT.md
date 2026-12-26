@@ -62,9 +62,15 @@ FACT — the stored pre-correction runs exposed the following issues:
 7. **Fold 3 is unstable in H1/H2** (baseline/candidate R² ≈ −9.88/−5.45 for H1;
    −9.88/−10.42 for H2), producing large deltas and wide intervals. This is a
    data/model-conditioning fact, not evidence of a positive effect.
-8. **MDE was not estimable** because the bootstrap had too few valid replicates
-   for a stable minimum detectable effect; the wide CIs and one unstable fold
-   mean the runs are underpowered/ill-conditioned for small effects.
+8. **Pre-fix MDE was null because of a lookup bug, not too few replicates.**
+   The bootstrap block is keyed by metric (`inc["bootstrap"][metric]["se"]`),
+   but `_compute_power` read a top-level `se`; every pre-fix run therefore
+   reported null SE/MDE and the false "too few valid replicates" note. With
+   the correct lookup, H1's MDEs are 0.7524548579 (dr2) and
+   0.0016284871 (dauc). Fixed in `1d02bd7` with a regression test and a
+   rerun in `outputs_rerun4/`; pre-fix metrics remain preserved/labeled. The
+   wide CIs and one unstable fold still mean the runs are
+   underpowered/ill-conditioned for small effects.
 
 INFERENCE — these defects were material to interpretation: the old H1/H2
 primary point estimates were per-fold medians (≈0), while the pooled estimates
@@ -119,8 +125,9 @@ UNKNOWN — (a) whether the pooled vs robust-median gap is driven by fold 3 alon
    or by other unstable folds in H2/H3 (all three corrected runs are complete;
    H3 final run `ec391459b03b911bd930`); (b) the exact source of the remaining
    CI/p disagreements for the secondary classification targets, and whether a
-   different block/permutation scheme changes them; (c) MDE remains not
-   estimable under the current 120 h block/10-fold design; (d) the
+   different block/permutation scheme changes them; (c) pre-fix MDE was null due
+   to the lookup bug; it is fixed in `1d02bd7` and the `outputs_rerun4/`
+   reruns populate it; (d) the
    future-perturbation control is feature-level only; it does not prove the
    full prediction pipeline is leak-free, although the runner's shuffled and
    wrong-window controls plus the analysis boundary support the causal-feature
@@ -155,22 +162,26 @@ FACT — local commits (no remote push, no publish):
 - `721b954` — ignore `outputs_rerun3/`.
 - `0973b49` — final H1/H2 report update.
 - `224cb34` — H3 results, figures, and final Phase B report.
+- `1d02bd7` — fix power MDE lookup to read the metric-keyed bootstrap SE, plus
+  regression test.
 - `d320b1f`/`0973b49`/`721b954` precede the clean H3 run `ec391459b03b911bd930`.
 
 The working tree is clean for tracked files; `outputs/`, `outputs_rerun/`,
-`outputs_rerun2/`, and `outputs_rerun3/` are ignored local evidence
-directories. No commits were rewritten, no remote push was performed, and no
-existing final run was overwritten. Historical runs remain in `outputs/`;
-corrected H1/H2 are in `outputs_rerun/` and corrected H3 is in
-`outputs_rerun3/`.
+`outputs_rerun2/`, `outputs_rerun3/`, and `outputs_rerun4/` are ignored local
+evidence directories. No commits were rewritten, no remote push was performed,
+and no existing final run was overwritten. Historical runs remain in `outputs/`;
+corrected H1/H2 are in `outputs_rerun/`, corrected H3 in `outputs_rerun3/`,
+and post-MDE-fix reruns are in `outputs_rerun4/` (in progress at the time of
+this writing; their results are not substituted for the preserved pre-fix runs).
 
 IMPLEMENTED — runner fixes, statistics fold floor, future-perturbation control,
 sensitivity configs, visualization script, tests.
 
-TESTED — 75 pytest tests; 25/25 self-test checks; real-data future-perturbation
+TESTED — 76 pytest tests; 25/25 self-test checks; real-data future-perturbation
 control for H1/H2/H3; independent recomputation of H1 per-fold deltas from
 `predictions.csv` (median/mean match the metrics exactly; pooled estimates are
-row-weighted and differ from the unweighted fold mean by construction).
+row-weighted and differ from the unweighted fold mean by construction); MDE
+regression test for the metric-keyed bootstrap SE.
 
 VERIFIED — corrected H1 run `febb51ce33b289486c21` completed with 21,708
 prediction rows (10,854 per target), 10 folds, 0 skipped folds, 2,000
@@ -184,9 +195,10 @@ fail; its metrics and secondary tables are in §3.3.
 
 COMMITTED — code, configs, tests, figure scripts, H1/H2/H3 figures/summary, and
 this report are committed locally. The H3 final artifacts are in
-`outputs_rerun3/`; corrected H1/H2 are in `outputs_rerun/`. Historical runs
-remain in `outputs/`. Partial/intermediate corrected directories from killed or
-superseded attempts are retained but not cited as final results.
+`outputs_rerun3/`; corrected H1/H2 are in `outputs_rerun/`; the post-MDE-fix
+reruns are in `outputs_rerun4/` (in progress; not yet substituted). Historical
+runs remain in `outputs/`. Partial/intermediate corrected directories from
+killed or superseded attempts are retained but not cited as final results.
 
 PUBLISHED — nothing. No remote push, publish, or external distribution was
 performed.
@@ -467,10 +479,49 @@ future data is used; future perturbation is pre-cutoff only; controls show no
 failures/deferrals in the corrected runs; run IDs/manifests match the reported
 HEADs/data; historical outputs were not overwritten. Residual limitations are
 the persistent CI/p disagreements for the negative AUC estimates, the
-non-estimable MDE, sign-only sensitivity, and the feature-level (not full-pipeline)
-future-perturbation control. The independent subagent audit, if it delivers a
-result, is a self-report to be re-checked against these artifacts; it has not
-changed the H1/H2/H3 verdicts.
+pre-fix null MDE (lookup bug fixed in `1d02bd7`; rerun4 populates it),
+sign-only sensitivity, and the feature-level (not full-pipeline)
+future-perturbation control.
+
+INDEPENDENT SUBAGENT AUDIT — a separate read-only audit completed at 07:10:31Z
+(1355.55 s) and returned these findings. It did not change the H1/H2/H3
+verdicts; several are reporting/robustness gaps now being closed.
+
+(a) H1 verdict is supported by the robust per-fold checks, not by the pooled
+estimate. Fold 3 is contaminated (base/cand R² −9.8801/−5.4465, ΔR² +4.4336);
+the pooled 0.431085 is dominated by it (fold-3 contribution 0.431153; excluding
+fold 3 the pooled estimate is −6.845e-05), while the per-fold median is
++0.00030139 (threshold +0.005) and 6/10 folds are positive (< 0.8 required).
+Excluding fold 3, the median is 8.579e-05 and 5/9 folds positive, so the
+`fail` verdict is robust to fold-3 removal. The old H1 run `72e97b13ca2b38bdca95`
+showed the same fold-3 contamination and the same per-fold median.
+
+(b) **MDE lookup bug (fixed).** `_compute_power` read a top-level `se` instead
+of the metric-keyed bootstrap entry (`inc["bootstrap"][metric]["se"]`), so every
+pre-fix run reported null `bootstrap_se`/`mde_at_power` and the false note
+"MDE not estimable (too few valid bootstrap replicates)". With the correct lookup,
+H1's SEs (0.2685818204 for dr2, 0.0005812734 for dauc) give MDEs
+0.7524548579 and 0.0016284871. The bug affects reported power only; acceptance
+does not use power, so the verdicts are unchanged. Fixed in `1d02bd7` with a
+regression test; corrected H1/H2/H3 are being rerun into `outputs_rerun4/` to
+populate MDE. The pre-fix `outputs_rerun/` and `outputs_rerun3/` metrics are
+preserved and labeled pre-fix.
+
+(c) `_apply_sensitivity_spec` does not implement `data_perturbation`, so the
+sensitivity framework cannot exclude the unstable fold or winsorize; the
+pre-registered sensitivity configs (window/alpha/C) do not test the actual
+failure mode. Sensitivity remains a sign/practical check, not a formal
+replication with its own CI.
+
+(d) Test gaps were real: there was no test that MDE is non-null, and the
+self-test only checked that a `power` key existed, so the bug would pass.
+The regression test in `1d02bd7` now checks a metric-keyed bootstrap SE,
+non-null MDE, and the exact note.
+
+(e) BH is within-run by design; pooling H1–H3 requires a MULTI/combined run.
+The docs label this, but the old scope/config mismatch for pooled vs per-fold
+estimates should be read as a scope issue, not as evidence against the
+hypotheses. No finding changes the H1/H2/H3 `fail`/acceptance outcomes.
 
 FACT — the corrected H1 regression is a robust negative/inconclusive result for
 a practical incremental effect; H2 and H3 are also negative/inconclusive for
@@ -481,11 +532,14 @@ robust incremental effects. No audit finding has changed these verdicts.
 ## 6. Next milestone
 
 1. Reconcile/report the remaining CI/p disagreements as limitations (H1
-   secondary dauc, H2 primary, H3 primary) and the non-estimable MDE; do not
+   secondary dauc, H2 primary, H3 primary). The MDE lookup bug is fixed in
+   `1d02bd7` with a regression test; the reruns in `outputs_rerun4/` populate
+   MDE. Pre-fix metrics with null MDE remain preserved and labeled. Do not
    convert a CI exclusion into significance when the permutation/BH p-values
    are large.
-2. Commit the final H3 figures/report and record the final Git HEAD/run IDs;
-   run the full suite/self-test once more on the final commit.
+2. After `outputs_rerun4/` completes, record its run IDs/MDEs as the final
+   corrected results, update the report, commit the report/code, and run the
+   full suite/self-test once more on the final commit.
 3. Decide the next experiment from the negative/inconclusive result: increase
    power/reduce unstable-fold conditioning, test alternative pre-registered
    measurements, or conclude no robust evidence. Do not assume the original
