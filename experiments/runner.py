@@ -1974,7 +1974,16 @@ def compute_metrics(
         matching = list(results["primary_tests"])
     else:
         matching = list(results["primary_tests"])
-    primary_spec = matching[0] if matching else None
+    # Prefer a primary test with a finite estimate/p-value.  A metric that is
+    # not applicable to a target (e.g. AUC on a regression target) must not be
+    # selected merely because it appears first.
+    valid = [
+        t
+        for t in matching
+        if _finite_or_none(t.get("estimate")) is not None
+        and _finite_or_none(t.get("p_value")) is not None
+    ]
+    primary_spec = valid[0] if valid else (matching[0] if matching else None)
     if primary_spec is not None:
         controls_summary = _controls_placeholder()
         results["acceptance"] = _build_acceptance(
