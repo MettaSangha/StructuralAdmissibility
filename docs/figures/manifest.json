@@ -1,23 +1,23 @@
 {
   "generated_from": [
-    "outputs_rerun\\febb51ce33b289486c21",
-    "outputs_rerun\\26f20dda00ab727b2a20",
-    "outputs_rerun3\\ec391459b03b911bd930"
+    "outputs_rerun4\\08dc731f83a9e471b534",
+    "outputs_rerun4\\808a60d5e5f1b20cf890",
+    "outputs_rerun4\\d23b032c621ecc22c49a"
   ],
   "outputs": [
-    "docs\\figures\\fold_deltas_febb51ce33b289486c21_h1_geometry_high_vol_dauc.png",
-    "docs\\figures\\fold_deltas_febb51ce33b289486c21_h1_geometry_rv24_log_dr2.png",
-    "docs\\figures\\primary_forest_febb51ce33b289486c21.png",
-    "docs\\figures\\sensitivity_febb51ce33b289486c21.png",
-    "docs\\figures\\fold_deltas_26f20dda00ab727b2a20_h2_lyapunov_high_vol_dauc.png",
-    "docs\\figures\\fold_deltas_26f20dda00ab727b2a20_h2_lyapunov_rv24_log_dr2.png",
-    "docs\\figures\\primary_forest_26f20dda00ab727b2a20.png",
-    "docs\\figures\\sensitivity_26f20dda00ab727b2a20.png",
-    "docs\\figures\\fold_deltas_ec391459b03b911bd930_h3_persistence_high_vol_dauc.png",
-    "docs\\figures\\fold_deltas_ec391459b03b911bd930_h3_persistence_regime_transition_dauc.png",
-    "docs\\figures\\fold_deltas_ec391459b03b911bd930_h3_persistence_rv24_log_dauc.png",
-    "docs\\figures\\primary_forest_ec391459b03b911bd930.png",
-    "docs\\figures\\sensitivity_ec391459b03b911bd930.png",
+    "docs\\figures\\fold_deltas_08dc731f83a9e471b534_h1_geometry_high_vol_dauc.png",
+    "docs\\figures\\fold_deltas_08dc731f83a9e471b534_h1_geometry_rv24_log_dr2.png",
+    "docs\\figures\\primary_forest_08dc731f83a9e471b534.png",
+    "docs\\figures\\sensitivity_08dc731f83a9e471b534.png",
+    "docs\\figures\\fold_deltas_808a60d5e5f1b20cf890_h2_lyapunov_high_vol_dauc.png",
+    "docs\\figures\\fold_deltas_808a60d5e5f1b20cf890_h2_lyapunov_rv24_log_dr2.png",
+    "docs\\figures\\primary_forest_808a60d5e5f1b20cf890.png",
+    "docs\\figures\\sensitivity_808a60d5e5f1b20cf890.png",
+    "docs\\figures\\fold_deltas_d23b032c621ecc22c49a_h3_persistence_high_vol_dauc.png",
+    "docs\\figures\\fold_deltas_d23b032c621ecc22c49a_h3_persistence_regime_transition_dauc.png",
+    "docs\\figures\\fold_deltas_d23b032c621ecc22c49a_h3_persistence_rv24_log_dauc.png",
+    "docs\\figures\\primary_forest_d23b032c621ecc22c49a.png",
+    "docs\\figures\\sensitivity_d23b032c621ecc22c49a.png",
     "docs\\figures\\summary.csv"
   ],
   "note": "Figures are derived only from stored metrics.json/predictions.csv; they are not new statistical evidence."

@@ -469,7 +469,10 @@ H1 corrected artifacts are committed under `docs/figures/`:
 `primary_forest_....png`, `sensitivity_....png`, `summary.csv`, and
 `manifest.json`. H2 corrected figures (`26f20dda00ab727b2a20`) and H3 corrected
 figures (`ec391459b03b911bd930`) are also committed; the combined `summary.csv`
-includes all three corrected runs.
+includes all three corrected runs. Final rerun4 figures (`08dc731f83a9e471b534`,
+`808a60d5e5f1b20cf890`, `d23b032c621ecc22c49a`) are committed as well; the
+pre-fix corrected figures are retained for traceability. The combined summary
+contains both pre-fix and rerun4 rows.
 
 INFERENCE — the figures are visual summaries of stored metrics, not new
 statistical evidence. The per-fold plot makes the unstable fold and the
@@ -482,7 +485,7 @@ estimate from the CI/p. Attractive graphs are not treated as proof.
 
 FACT — verification performed:
 
-1. **Test suite:** `python3 -m pytest -q` → 75 passed, 8 warnings (persim
+1. **Test suite:** `python3 -m pytest -q` → 76 passed, 8 warnings (persim
    non-finite death-time warnings; non-fatal).
 2. **Self-test:** `python3 -m experiments.runner --self-test` → 25/25 checks
    passed, including primary tests present, pooled estimate equality,
