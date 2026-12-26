@@ -1,0 +1,207 @@
+{
+  "schema_version": "1.0",
+  "run": {
+    "name": "h3",
+    "hypothesis": "H3",
+    "seed": 20261226,
+    "output_root": "outputs"
+  },
+  "data": {
+    "path": "data/processed/btcusdt_1h.csv",
+    "required_columns": [
+      "timestamp",
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume"
+    ],
+    "bar_frequency": "1h",
+    "min_rows": 1000,
+    "allow_cleaning": false,
+    "allow_synthetic": false
+  },
+  "target": {
+    "kind": "both",
+    "regression": {
+      "name": "rv24_log",
+      "horizon_hours": 24,
+      "log_eps": 1e-12,
+      "space": "log"
+    },
+    "classification": {
+      "name": "high_vol",
+      "quantile": 0.8,
+      "threshold_source": "train_fold",
+      "fixed_threshold": null
+    },
+    "secondary": {
+      "name": "regime_transition",
+      "enabled": true,
+      "kind": "regime_transition",
+      "median_quantile": 0.5,
+      "threshold": null,
+      "horizon_days": 5,
+      "exploratory": true
+    }
+  },
+  "features": {
+    "vol_window": 24,
+    "volume_window": 24,
+    "lag": 0
+  },
+  "measurement": {
+    "stride_hours": 24,
+    "sample_spacing_hours": 24,
+    "families": {
+      "h1_geometry": {
+        "enabled": false,
+        "windows": [
+          256,
+          512,
+          1024
+        ],
+        "stride_hours": 24,
+        "candidates": [
+          "participation_ratio",
+          "effective_rank",
+          "log_condition_number",
+          "log_total_variance"
+        ],
+        "standardize": "train_fold",
+        "missing_policy": "train_median_plus_indicator"
+      },
+      "h2_lyapunov": {
+        "enabled": false,
+        "windows": [
+          1000,
+          2000
+        ],
+        "dimensions": [
+          2,
+          3
+        ],
+        "delay": 1,
+        "stride_hours": 24,
+        "saturation_drop": 0.9
+      },
+      "h3_persistence": {
+        "enabled": true,
+        "windows": [
+          500,
+          1000
+        ],
+        "maxdim": 1,
+        "stride_hours": 24,
+        "descriptors": "five_per_dimension"
+      }
+    }
+  },
+  "models": {
+    "candidates": [
+      "h3_persistence"
+    ],
+    "baselines": [
+      "atr",
+      "realized_vol",
+      "pca",
+      "hmm",
+      "no_candidate"
+    ],
+    "regularizer": {
+      "family": "ridge",
+      "alpha": 1.0,
+      "standardize": true,
+      "selection": "fixed"
+    },
+    "classifier": {
+      "family": "logistic_regression",
+      "C": 1.0,
+      "standardize": true,
+      "max_iter": 1000
+    },
+    "hmm": {
+      "enabled": true,
+      "n_components": 2,
+      "covariance_type": "full",
+      "n_iter": 100,
+      "random_state": null,
+      "fallback": "documented_heuristic"
+    }
+  },
+  "split": {
+    "mode": "walk_forward",
+    "initial_train_start": "2019-01-01T00:00:00Z",
+    "initial_train_end": "2021-12-31T23:59:59Z",
+    "refit_interval_months": 6,
+    "test_interval_months": 6,
+    "gap_hours": 24,
+    "min_train_rows": 500,
+    "min_test_rows": 50,
+    "min_rows_per_fold": 50,
+    "allow_short_initial_train": false
+  },
+  "metrics": {
+    "primary": {
+      "H1": "dr2",
+      "H2": "dr2",
+      "H3": "dauc"
+    },
+    "regression": [
+      "r2",
+      "mae",
+      "rmse",
+      "spearman"
+    ],
+    "classification": [
+      "auc",
+      "pr_auc",
+      "log_loss",
+      "brier",
+      "accuracy_at_0.5"
+    ],
+    "incremental": [
+      "dr2",
+      "dauc",
+      "dpr_auc",
+      "dlog_loss"
+    ],
+    "min_practical_effect": {
+      "dr2": 0.005,
+      "dauc": 0.01
+    },
+    "event_counts": true,
+    "min_events": 30
+  },
+  "inference": {
+    "bootstrap_reps": 2000,
+    "block_length_hours": 120,
+    "permutation_reps": 2000,
+    "alpha": 0.05,
+    "power_beta": 0.2,
+    "bh_primary_hypotheses": [
+      "H1",
+      "H2",
+      "H3"
+    ]
+  },
+  "controls": {
+    "shuffled_candidate": true,
+    "wrong_window": true,
+    "wrong_window_shift_hours": 24,
+    "future_perturbation": "optional",
+    "min_control_rows": 100
+  },
+  "artifacts": {
+    "format": "csv",
+    "write_predictions": true,
+    "write_config": true,
+    "write_manifests": true
+  },
+  "runtime": {
+    "deterministic": true,
+    "n_jobs": 1,
+    "fail_on_nonfinite": true,
+    "log_level": "INFO"
+  }
+}
