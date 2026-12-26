@@ -189,9 +189,25 @@
     "shuffled_candidate": true,
     "wrong_window": true,
     "wrong_window_shift_hours": 24,
-    "future_perturbation": "optional",
+    "future_perturbation": "required",
     "min_control_rows": 100
   },
+  "sensitivity": [
+    {
+      "id": "h3_window_1000",
+      "type": "family_windows",
+      "family": "h3_persistence",
+      "windows": [1000],
+      "description": "alternate H3 persistence window: 1000 hours only"
+    },
+    {
+      "id": "h3_C_0.1",
+      "type": "parameter",
+      "path": "models.classifier.C",
+      "value": 0.1,
+      "description": "logistic regularization sensitivity: C 0.1"
+    }
+  ],
   "artifacts": {
     "format": "csv",
     "write_predictions": true,

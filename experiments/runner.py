@@ -30,6 +30,7 @@ Exit codes
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import importlib
 import json
@@ -61,6 +62,11 @@ from sklearn.metrics import (
 import sa
 from sa.data import audit_ohlcv, clean_ohlcv, save_ohlcv_csv, synthetic_ohlcv
 from sa.evaluation import regression_metrics
+from sa.statistics import (
+    block_permutation_incremental,
+    incremental_metrics,
+    moving_block_bootstrap_incremental,
+)
 from sa.validation import benjamini_hochberg
 
 SCHEMA_VERSION = "1.0"
@@ -1425,6 +1431,315 @@ def _incremental_values(
     return out
 
 
+def _sa_metric_for_key(key: str) -> str | None:
+    """Map an incremental key to the metric name understood by sa.statistics."""
+
+    return {
+        "dr2": "r2",
+        "dauc": "auc",
+        "dpr_auc": "pr_auc",
+        "dlog_loss": "log_loss",
+    }.get(str(key))
+
+
+def _aligned_folds(sub: pd.DataFrame, candidate: str) -> np.ndarray | None:
+    """Return fold labels aligned to the no_candidate/candidate prediction rows."""
+
+    base = sub[sub["model"] == "no_candidate"].sort_values(["fold", "timestamp"]).reset_index(drop=True)
+    cand = sub[sub["model"] == candidate].sort_values(["fold", "timestamp"]).reset_index(drop=True)
+    if base.empty or cand.empty or len(base) != len(cand):
+        return None
+    if not (base["fold"].to_numpy() == cand["fold"].to_numpy()).all():
+        return None
+    return base["fold"].to_numpy(dtype=int)
+
+
+def _bootstrap_key(
+    y: np.ndarray,
+    base: np.ndarray,
+    cand: np.ndarray,
+    folds: np.ndarray,
+    key: str,
+    *,
+    n_boot: int,
+    block_rows: int,
+    seed: int,
+    kind: str,
+) -> dict[str, Any]:
+    """Bootstrap one incremental key, using fold-aware resampling for the primary metric."""
+
+    metric = _sa_metric_for_key(key)
+    if key in {"dr2", "dauc"} and metric is not None:
+        result = moving_block_bootstrap_incremental(
+            y,
+            cand,
+            base,
+            kind=kind,
+            primary_metric=metric,
+            block_length=block_rows,
+            n_boot=n_boot,
+            seed=seed,
+            fold_ids=folds,
+        )
+        return {
+            "ci_low": float(result.ci_low),
+            "ci_high": float(result.ci_high),
+            "se": float(result.standard_error),
+            "n_valid": int(result.n_boot),
+            "n_boot": int(result.n_boot),
+            "block_length": int(result.block_length),
+            "metric": metric,
+            "fold_aware": bool(result.fold_aware),
+            "estimate": float(result.estimate),
+        }
+    return _block_bootstrap(
+        y,
+        base,
+        cand,
+        [key],
+        n_boot=n_boot,
+        block_rows=block_rows,
+        seed=seed,
+    )[key]
+
+
+def _permutation_key(
+    y: np.ndarray,
+    base: np.ndarray,
+    cand: np.ndarray,
+    folds: np.ndarray,
+    key: str,
+    *,
+    n_perm: int,
+    block_rows: int,
+    seed: int,
+    kind: str,
+) -> dict[str, Any]:
+    """Permutation-test one incremental key, fold-aware for the primary metric."""
+
+    metric = _sa_metric_for_key(key)
+    if key in {"dr2", "dauc"} and metric is not None:
+        result = block_permutation_incremental(
+            y,
+            cand,
+            base,
+            kind=kind,
+            primary_metric=metric,
+            block_length=block_rows,
+            n_permutations=n_perm,
+            seed=seed,
+            fold_ids=folds,
+        )
+        null = np.asarray(getattr(result, "null_samples", []), dtype=float)
+        return {
+            "statistic": float(result.statistic),
+            "p_value": float(result.p_value),
+            "n_valid": int(result.n_permutations),
+            "n_permutations": int(result.n_permutations),
+            "null_mean": float(np.mean(null)) if null.size else None,
+            "note": "fold-aware block permutation of targets; predictions held fixed",
+        }
+    return _block_permutation_test(
+        y,
+        base,
+        cand,
+        key,
+        n_perm=n_perm,
+        block_rows=block_rows,
+        seed=seed,
+    )
+
+
+def _primary_incremental_estimate(
+    preds: pd.DataFrame,
+    candidate: str,
+    target: str,
+    primary_key: str,
+) -> float | None:
+    """Pooled candidate-minus-baseline estimate for one target/model pair."""
+
+    sub = preds[preds["status"] == "ok"]
+    sub = sub[sub["target"] == target]
+    aligned = _aligned_arrays(sub, candidate)
+    if aligned is None:
+        return None
+    y, base, cand = aligned
+    values = _incremental_values(y, base, cand)
+    value = values.get(primary_key)
+    return None if value is None else float(value)
+
+
+def _per_fold_incremental_rows(
+    preds: pd.DataFrame,
+    candidate: str,
+    target: str,
+    primary_key: str,
+    target_type: str,
+) -> list[dict[str, Any]]:
+    """Per-fold candidate-minus-baseline rows for sensitivity reporting."""
+
+    sub = preds[preds["status"] == "ok"]
+    sub = sub[sub["target"] == target]
+    rows: list[dict[str, Any]] = []
+    for fold, group in sub[sub["model"].isin([candidate, "no_candidate"])].groupby("fold", sort=True):
+        cand_rows = group[group["model"] == candidate].sort_values("timestamp")
+        base_rows = group[group["model"] == "no_candidate"].sort_values("timestamp")
+        if len(cand_rows) != len(base_rows) or len(cand_rows) < 3:
+            continue
+        if not (cand_rows["timestamp"].to_numpy() == base_rows["timestamp"].to_numpy()).all():
+            continue
+        yf = base_rows["y_true"].to_numpy(dtype=float)
+        bf = base_rows["prediction"].to_numpy(dtype=float)
+        cf = cand_rows["prediction"].to_numpy(dtype=float)
+        values = _incremental_values(yf, bf, cf)
+        value = values.get(primary_key)
+        if value is None or not math.isfinite(float(value)):
+            continue
+        if target_type == "regression":
+            base_metric = float(r2_score(yf, bf)) if np.var(yf) > 0 else None
+            cand_metric = float(r2_score(yf, cf)) if np.var(yf) > 0 else None
+        else:
+            base_metric = float(roc_auc_score(yf, bf))
+            cand_metric = float(roc_auc_score(yf, cf))
+        rows.append(
+            {
+                "fold": int(fold),
+                "n": int(len(yf)),
+                primary_key: float(value),
+                "base_metric": base_metric,
+                "cand_metric": cand_metric,
+            }
+        )
+    return rows
+
+
+def _sensitivity_configs(cfg: dict) -> list[dict[str, Any]]:
+    """Return sensitivity specs from the config, with conservative defaults."""
+
+    specs = cfg.get("sensitivity")
+    if isinstance(specs, list) and specs:
+        return [dict(s) for s in specs]
+    hypothesis = str(cfg.get("run", {}).get("hypothesis", ""))
+    if hypothesis == "H1":
+        return [
+            {
+                "id": "h1_window_512",
+                "type": "family_windows",
+                "family": "h1_geometry",
+                "windows": [512],
+                "description": "alternate H1 covariance window: 512 hours only",
+            }
+        ]
+    if hypothesis == "H2":
+        return [
+            {
+                "id": "h2_window_1000",
+                "type": "family_windows",
+                "family": "h2_lyapunov",
+                "windows": [1000],
+                "description": "alternate H2 Lyapunov window: 1000 hours only",
+            }
+        ]
+    if hypothesis == "H3":
+        return [
+            {
+                "id": "h3_window_1000",
+                "type": "family_windows",
+                "family": "h3_persistence",
+                "windows": [1000],
+                "description": "alternate H3 persistence window: 1000 hours only",
+            }
+        ]
+    return []
+
+
+def _apply_sensitivity_spec(cfg: dict, spec: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a deep copy of cfg with one sensitivity modification applied."""
+
+    out = copy.deepcopy(cfg)
+    spec_type = str(spec.get("type", "parameter"))
+    if spec_type == "family_windows":
+        family = str(spec["family"])
+        if family not in out.get("measurement", {}).get("families", {}):
+            raise KeyError(f"unknown sensitivity family {family!r}")
+        out["measurement"]["families"][family]["windows"] = [int(w) for w in spec["windows"]]
+    elif spec_type == "parameter":
+        path = str(spec["path"])
+        value = spec["value"]
+        node: Any = out
+        parts = path.split(".")
+        for part in parts[:-1]:
+            node = node[part]
+        node[parts[-1]] = value
+    elif spec_type == "data_perturbation":
+        raise NotImplementedError("data_perturbation sensitivity is not implemented in this runner")
+    else:
+        raise ValueError(f"unknown sensitivity type {spec_type!r}")
+    return out
+
+
+def _run_sensitivity(
+    df: pd.DataFrame,
+    cfg: dict,
+    analysis: Any,
+    logger: logging.Logger,
+) -> list[dict[str, Any]]:
+    """Run configured sensitivity analyses in memory; never overwrite the main run."""
+
+    specs = _sensitivity_configs(cfg)
+    if not specs:
+        return []
+    hypothesis = str(cfg["run"]["hypothesis"])
+    candidate = str(cfg["models"]["candidates"][0])
+    primary_key = "dr2" if hypothesis in {"H1", "H2"} else "dauc"
+    target_name = "rv24_log" if hypothesis in {"H1", "H2"} else "high_vol"
+    target_type = "regression" if hypothesis in {"H1", "H2"} else "classification"
+    entries: list[dict[str, Any]] = []
+    for spec in specs:
+        sid = str(spec.get("id", f"sensitivity_{len(entries)}"))
+        description = str(spec.get("description", sid))
+        try:
+            sens_cfg = _apply_sensitivity_spec(cfg, spec)
+            dataset = normalize_dataset(analysis.build_dataset(df, sens_cfg), sens_cfg)
+            result = analysis.run_walk_forward(dataset, sens_cfg)
+            preds = normalize_predictions(result, sens_cfg).frame
+            estimate = _primary_incremental_estimate(preds, candidate, target_name, primary_key)
+            rows = _per_fold_incremental_rows(preds, candidate, target_name, primary_key, target_type)
+            deltas = np.asarray([r[primary_key] for r in rows], dtype=float)
+            entry = {
+                "id": sid,
+                "description": description,
+                "candidate": candidate,
+                "target": target_name,
+                "metric": primary_key,
+                "status": "passed" if estimate is not None else "not_run",
+                "estimate": None if estimate is None else float(estimate),
+                "per_fold_median": float(np.median(deltas)) if deltas.size else None,
+                "per_fold_mean": float(np.mean(deltas)) if deltas.size else None,
+                "n_folds": int(deltas.size),
+                "n_positive": int(np.sum(deltas > 0)),
+                "n_negative": int(np.sum(deltas < 0)),
+                "n_zero": int(np.sum(deltas == 0)),
+                "config_sha256": sha256_bytes(canonical_json_bytes(sens_cfg)),
+            }
+            entries.append(entry)
+            logger.info("sensitivity %s: estimate=%s n_folds=%s", sid, entry["estimate"], entry["n_folds"])
+        except Exception as exc:
+            entries.append(
+                {
+                    "id": sid,
+                    "description": description,
+                    "candidate": candidate,
+                    "target": target_name,
+                    "metric": primary_key,
+                    "status": "failed",
+                    "error": str(exc),
+                }
+            )
+            logger.exception("sensitivity %s failed", sid)
+    return entries
+
+
 def _block_bootstrap(
     y: np.ndarray,
     base: np.ndarray,
@@ -1616,7 +1931,11 @@ def _build_acceptance(
     metadata: Mapping[str, Any],
 ) -> dict[str, Any]:
     if primary_spec is None:
-        return {"status": "not_run", "reason": "no primary test available"}
+        return {
+            "status": "not_run",
+            "reason": "no primary test available",
+            "note": "No primary test was available; this is not a research conclusion.",
+        }
     key = str(primary_spec["key"])
     inc = incremental.get(key, {})
     boot = inc.get("bootstrap", {})
@@ -1628,20 +1947,25 @@ def _build_acceptance(
     min_effect = cfg["metrics"]["min_practical_effect"].get(str(primary_spec["metric"]))
     estimate = _finite_or_none(inc.get("estimate"))
     summary = inc.get("per_fold_summary") or {}
+    per_fold_median = _finite_or_none(summary.get("median"))
     n_folds = int(summary.get("n_folds") or 0)
     n_positive = int(summary.get("n_positive") or 0)
     n_unstable = int(summary.get("n_unstable") or 0)
-    stability_met = bool(
-        n_folds > 0
-        and summary.get("median") is not None
-        and float(summary["median"]) >= float(min_effect) if min_effect is not None else False
-    ) and (
-        n_folds == 0
-        or (n_positive / n_folds) >= 0.8
-    ) and (
-        n_unstable <= max(1, int(0.2 * n_folds))
+    # The practical-effect gate uses the robust per-fold median, not the pooled
+    # estimate: a single unstable fold can dominate the pooled delta while the
+    # typical fold shows no effect. The pooled estimate remains the primary
+    # significance estimate and is reported in every check.
+    effect_estimate = per_fold_median if per_fold_median is not None else estimate
+    effect_met = bool(
+        effect_estimate is not None
+        and min_effect is not None
+        and effect_estimate >= float(min_effect)
     )
-    effect_met = bool(estimate is not None and min_effect is not None and estimate >= float(min_effect))
+    fold_consistency_met = bool(
+        n_folds > 0
+        and (n_positive / n_folds) >= 0.8
+        and n_unstable <= max(1, int(0.2 * n_folds))
+    )
     ci_met = bool(
         ci_low is not None
         and ci_high is not None
@@ -1654,17 +1978,29 @@ def _build_acceptance(
         "effect_size": {
             "met": effect_met,
             "estimate": estimate,
+            "estimate_per_fold_median": per_fold_median,
+            "gate_estimate": effect_estimate,
+            "gate_definition": "robust per-fold median of out-of-sample candidate-minus-baseline; pooled estimate is the primary significance estimate",
             "min_practical_effect": min_effect,
             "metric": primary_spec["metric"],
+            "definition": "pooled out-of-sample candidate-minus-baseline",
         },
-        "per_fold_stability": {
-            "met": stability_met,
+        "fold_consistency": {
+            "met": fold_consistency_met,
+            "n_folds": n_folds,
+            "n_positive": n_positive,
+            "n_unstable": n_unstable,
+            "min_positive_fraction": 0.8,
+            "max_unstable_fraction": 0.2,
+        },
+        "per_fold_diagnostic": {
+            "met": None,
             "median": summary.get("median"),
             "mean": summary.get("mean"),
             "n_folds": n_folds,
             "n_positive": n_positive,
             "n_unstable": n_unstable,
-            "min_practical_effect": min_effect,
+            "note": "diagnostic only; not a pre-registered acceptance gate",
         },
         "ci_excludes_zero": {"met": ci_met, "ci_low": ci_low, "ci_high": ci_high},
         "bh_p_below_alpha": {
@@ -1680,7 +2016,9 @@ def _build_acceptance(
     not_run = [k for k, v in checks.items() if v.get("met") == "not_run" or v.get("status") == "not_run"]
     if any(v.get("met") is False for v in checks.values() if isinstance(v.get("met"), bool)):
         status = "fail"
-    elif len(booleans) == len(checks):
+    elif not_run:
+        status = "inconclusive"
+    elif all(booleans):
         status = "pass"
     else:
         status = "inconclusive"
@@ -1866,40 +2204,51 @@ def compute_metrics(
                 ),
             }
             keys = [k for k in cfg["metrics"]["incremental"] if values.get(k) is not None and math.isfinite(float(values[k]))]
+            primary_key = "dauc" if target_type == "classification" else _primary_metric_for_candidate(candidate)
+            fold_ids = _aligned_folds(sub, candidate)
+            if fold_ids is None:
+                raise IntegrityError(
+                    f"could not align fold labels for candidate {candidate!r} and target {name!r}"
+                )
             n = len(y)
             spacing = float(cfg["measurement"]["sample_spacing_hours"])
             block_rows = max(1, int(round(float(cfg["inference"]["block_length_hours"]) / max(spacing, 1e-9))))
             block_rows = min(block_rows, max(1, n - 1))
             seed_base = int(cfg["run"]["seed"])
-            boot = _block_bootstrap(
-                y,
-                base,
-                cand,
-                keys,
-                n_boot=int(cfg["inference"]["bootstrap_reps"]),
-                block_rows=block_rows,
-                seed=_stable_seed(seed_base, "bootstrap", candidate, name),
-            )
-            primary_key = "dauc" if target_type == "classification" else _primary_metric_for_candidate(candidate)
-            perm = _block_permutation_test(
-                y,
-                base,
-                cand,
-                primary_key,
-                n_perm=int(cfg["inference"]["permutation_reps"]),
-                block_rows=block_rows,
-                seed=_stable_seed(seed_base, "permutation", candidate, name, primary_key),
-            )
+            boot: dict[str, Any] = {}
+            perm: dict[str, Any] = {}
+            for key in keys:
+                boot[key] = _bootstrap_key(
+                    y,
+                    base,
+                    cand,
+                    fold_ids,
+                    key,
+                    n_boot=int(cfg["inference"]["bootstrap_reps"]),
+                    block_rows=block_rows,
+                    seed=_stable_seed(seed_base, "bootstrap", candidate, name, key),
+                    kind=target_type,
+                )
+                perm[key] = _permutation_key(
+                    y,
+                    base,
+                    cand,
+                    fold_ids,
+                    key,
+                    n_perm=int(cfg["inference"]["permutation_reps"]),
+                    block_rows=block_rows,
+                    seed=_stable_seed(seed_base, "permutation", candidate, name, key),
+                    kind=target_type,
+                )
             key = f"{candidate}|{name}"
+            pooled_estimate = values.get(primary_key)
             results["incremental"][key] = {
                 "candidate": candidate,
                 "target": name,
-                "estimate": per_fold_summary.get("median"),
-                "estimate_pooled": (
-                    None
-                    if values.get(primary_key) is None
-                    else float(values.get(primary_key))
-                ),
+                "estimate": None if pooled_estimate is None else float(pooled_estimate),
+                "estimate_pooled": None if pooled_estimate is None else float(pooled_estimate),
+                "estimate_per_fold_median": per_fold_summary.get("median"),
+                "estimate_per_fold_mean": per_fold_summary.get("mean"),
                 "all_incremental": {k: (None if values.get(k) is None else float(values[k])) for k in keys},
                 "per_fold": per_fold_rows,
                 "per_fold_summary": per_fold_summary,
@@ -1908,10 +2257,11 @@ def compute_metrics(
                 "block_rows": int(block_rows),
                 "n": int(n),
                 "primary_metric": primary_key,
+                "estimate_definition": "pooled out-of-sample candidate-minus-baseline; per-fold median/mean are diagnostics",
             }
             if spec["primary"]:
                 inc_payload = results["incremental"][key]
-                p_value = perm.get("p_value")
+                p_value = perm.get(primary_key, {}).get("p_value")
                 if (
                     inc_payload.get("estimate") is not None
                     and p_value is not None
@@ -1999,7 +2349,11 @@ def compute_metrics(
             cfg, primary_spec, results["incremental"], results["bh"]["adjusted"], controls_summary, {}
         )
     else:
-        results["acceptance"] = {"status": "not_run", "reason": "no primary test"}
+        results["acceptance"] = {
+            "status": "not_run",
+            "reason": "no primary test",
+            "note": "No primary test was available; this is not a research conclusion.",
+        }
 
     # Numerical notes: non-finite metrics, skipped folds, missing models.
     for name, payload in results["targets"].items():
@@ -2393,9 +2747,12 @@ def execute(
             len(table.skipped_folds),
             len(folds),
         )
+        sensitivity_entries = _run_sensitivity(df, cfg, analysis, logger)
+        table.metadata["sensitivity"] = sensitivity_entries
 
         metrics = compute_metrics(table, cfg, data_sha256=data_sha, logger=logger)
         metrics["run_id"] = run_id
+        metrics["sensitivity"] = sensitivity_entries
         metrics["folds"] = [
             {
                 "fold": f["fold"],
@@ -2437,7 +2794,11 @@ def execute(
                 table.metadata,
             )
         else:
-            metrics["acceptance"] = {"status": "not_run", "reason": "no primary test"}
+            metrics["acceptance"] = {
+                "status": "not_run",
+                "reason": "no primary test",
+                "note": "No primary test was available; this is not a research conclusion.",
+            }
 
         # Predictions artifact.
         pred_path = run_dir / (
@@ -2817,6 +3178,19 @@ def _run_self_test(args: argparse.Namespace) -> int:
                         isinstance(v, dict) and "ci_low" in v
                         for v in inc["bootstrap"].values()
                     )
+                    for inc in metrics["incremental"].values()
+                ),
+            )
+            check(
+                "metrics has primary tests",
+                len(metrics.get("primary_tests", [])) > 0,
+                f"n={len(metrics.get('primary_tests', []))}",
+            )
+            check(
+                "primary estimate is pooled",
+                all(
+                    inc.get("estimate") is not None
+                    and inc.get("estimate") == inc.get("estimate_pooled")
                     for inc in metrics["incremental"].values()
                 ),
             )

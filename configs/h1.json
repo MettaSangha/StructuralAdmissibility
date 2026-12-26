@@ -189,9 +189,25 @@
     "shuffled_candidate": true,
     "wrong_window": true,
     "wrong_window_shift_hours": 24,
-    "future_perturbation": "optional",
+    "future_perturbation": "required",
     "min_control_rows": 100
   },
+  "sensitivity": [
+    {
+      "id": "h1_window_512",
+      "type": "family_windows",
+      "family": "h1_geometry",
+      "windows": [512],
+      "description": "alternate H1 covariance window: 512 hours only"
+    },
+    {
+      "id": "h1_alpha_0.1",
+      "type": "parameter",
+      "path": "models.regularizer.alpha",
+      "value": 0.1,
+      "description": "ridge regularization sensitivity: alpha 0.1"
+    }
+  ],
   "artifacts": {
     "format": "csv",
     "write_predictions": true,
