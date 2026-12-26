@@ -110,7 +110,7 @@ FACT — the working tree now contains:
 - `.gitignore`: `outputs_rerun/` so corrected-run working files are not
   mistaken for tracked changes.
 
-VERIFIED — `python3 -m pytest -q` → **75 passed, 8 warnings** in 8.79 s
+VERIFIED — `python3 -m pytest -q` → **76 passed, 8 warnings** in 8.14 s
 (persim non-finite death-time warnings); `--self-test` → **25/25 checks passed**,
 including “metrics has primary tests (n=2)”, “primary estimate is pooled”,
 controls shuffled/wrong-window/future-perturbation, and error paths.
@@ -167,6 +167,7 @@ FACT — local commits (no remote push, no publish):
 - `5bdb28c` — ignore `outputs_rerun4/`.
 - `15096cc` — independent subagent audit findings and MDE-fix documentation.
 - `8e3f9d1` — final rerun4 run IDs, MDE values, and report completion.
+- `a4d36a4` — final rerun4 figures, verification counts, and report completion.
 - `d320b1f`/`0973b49`/`721b954` precede the clean H3 run `ec391459b03b911bd930`.
 
 The working tree is clean for tracked files; `outputs/`, `outputs_rerun/`,
@@ -174,8 +175,10 @@ The working tree is clean for tracked files; `outputs/`, `outputs_rerun/`,
 evidence directories. No commits were rewritten, no remote push was performed,
 and no existing final run was overwritten. Historical runs remain in `outputs/`;
 corrected H1/H2 are in `outputs_rerun/`, corrected H3 in `outputs_rerun3/`,
-and post-MDE-fix reruns are in `outputs_rerun4/` (in progress at the time of
-this writing; their results are not substituted for the preserved pre-fix runs).
+and post-MDE-fix reruns are in `outputs_rerun4/`; the final rerun4 run IDs
+are `08dc731f83a9e471b534` (H1), `808a60d5e5f1b20cf890` (H2), and
+`d23b032c621ecc22c49a` (H3). Their results are substituted as the final
+corrected evidence; pre-fix runs remain preserved.
 
 IMPLEMENTED — runner fixes, statistics fold floor, future-perturbation control,
 sensitivity configs, visualization script, tests.
