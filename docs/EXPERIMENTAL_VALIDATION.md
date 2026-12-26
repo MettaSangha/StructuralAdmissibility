@@ -33,10 +33,18 @@ Do not summarize this section from theory or from in-sample fit.
 - Canonical dataset: `data/processed/btcusdt_1h.csv`.
 - Audit: `data/BINANCE_US_AUDIT.md`; manifest: `data/MANIFEST.json`.
 
-PENDING — row count, first/last timestamps, duplicates, gaps, OHLC violations,
-non-positive prices, negative/zero volume, outlier count, gap policy, and SHA-256
-fingerprint. If Binance.US lacks 2019 data, state the actual earliest date and
-treat the requested range as partially unmet.
+FACT — the canonical file has 63,568 rows from 2019-09-23T08:00:00Z through
+2026-12-26T05:00:00Z (UTC), SHA-256
+`a9c9a0cbe49cb592e535ecfae2629dce6bff077dabe783d79bfc56298f42a2cb`, with no
+duplicates, missing values, non-positive prices, negative volume, non-finite
+values, or OHLC violations. The exchange's available history starts
+2019-09-23T08:00:00Z; the requested 2019-01-01 start is therefore partially
+unmet, with no backfill or fabrication. The fetch used 64 paginated requests
+(limit 1000), dropped 1 incomplete bar, and retained 54 missing hourly bars in
+8 gap runs (maximum 10 bars); gaps are reported, not interpolated. There are 33
+zero-volume bars and 6 absolute log-return outliers above 0.1 (reported, not
+removed). Zero volume and gaps do not invalidate the canonical file, but they
+are data-quality facts for the results.
 
 ---
 
@@ -64,15 +72,34 @@ Full definitions, folds, metrics, and controls: `docs/EXPERIMENT_PROTOCOL.md`.
 
 ## 4. Methods and artifacts
 
-- Experiment runner: `experiments/runner.py` (or the package path chosen by the
-  infrastructure worker), with configs `configs/h1.json`, `h2.json`, `h3.json`.
+- Experiment runner: `experiments/runner.py`, with configs `configs/h1.json`,
+  `h2.json`, `h3.json`.
 - Measurements: `experiments/features.py`; statistics/baselines:
   `experiments/analysis.py`, `experiments/baselines.py`, `sa/statistics.py`.
 - Each run writes `outputs/<run_id>/` with config, data/run manifests, predictions,
   metrics, controls, and log.
 
-PENDING — exact runner CLI, config schema, run IDs, artifact paths, and determinism
-result. Report any deviation from the protocol as post-hoc.
+FACT — the runner CLI is
+`python3 -m experiments.runner --config configs/h1.json --analysis-module experiments.analysis`;
+`--dry-run`, `--validate-config`, `--self-test`, `--overwrite`, and
+`--determinism-check` are implemented. The self-test passes 23/23 checks,
+including two synthetic runs, same run id, artifact completeness, control/
+deferred entries, prediction hash manifest, and error paths (missing config,
+invalid config, missing data, missing analysis module, existing output). The
+self-test documents a numerical determinism exception at ~1e-13 when BLAS
+threading differs; it uses a 1e-9 tolerance and does not claim bitwise identity
+in that case.
+
+FACT — a short-split H1 smoke run on the full data (initial train through
+2020-06-30, 13 successive 6-month test folds through 2026-12, 200
+bootstrap/permutation reps) completed with no skipped folds. Per-fold H1
+results were centered on zero: median ΔR² = -0.00014 (range -0.0273 to
++4.4336, with one unstable fold where both models had negative R²) and median
+ΔAUC = 0.0000 (range -0.0074 to +0.0021). The pooled ΔR² was +0.3003, but that
+pooled value is dominated by the one unstable fold and is not a robust effect.
+This smoke run is not the final full-config result; the full H1/H2/H3 runs use
+the shipped 2019-2021 initial train, 6-month blocks, 2,000 reps, and block
+length 120 hours.
 
 ---
 
