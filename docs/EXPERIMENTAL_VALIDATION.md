@@ -107,7 +107,7 @@ length 120 hours.
 
 ### H1 — covariance geometry → forward 24h realized volatility
 
-FACT — final runner run `fb896e18a4751caaf342` (HEAD `7ac5265`, clean tree) used
+FACT — final runner run `22852656ba8e04ca6613` (HEAD `fe632ff`, clean tree) used
 10 configured folds, 10,854 OOS rows, no skipped folds, and all six configured
 models. Primary regression metric ΔR² (candidate `h1_geometry` minus
 `no_candidate`):
@@ -140,9 +140,7 @@ should not be interpreted until reconciled.
 
 ### H2 — rolling Lyapunov → forward 24h realized volatility
 
-FACT — final runner run `e2a7e7a338e82c0cfee2` (HEAD `7ac5265`; the working
-tree had doc-only edits at run time, while the analysis code was clean at that
-HEAD) used 10 folds, 10,854 OOS rows, no skipped folds, all six models. Primary
+FACT — final runner run `cb51f5afbc95335a65a4` (HEAD `fe632ff`, clean tree) used 10 folds, 10,854 OOS rows, no skipped folds, all six models. Primary
 ΔR²:
 
 - per-fold median **−0.000144**, mean **−0.054199**, 2/10 folds positive,
@@ -255,11 +253,10 @@ sensitivity, and completing the optional control.
 
 ## 9. Reproducibility
 
-FACT — H1 final run `fb896e18a4751caaf342` at HEAD `7ac5265` (clean tree),
+FACT — H1 final run `22852656ba8e04ca6613` at HEAD `fe632ff` (clean tree),
 10 folds, 10,854 OOS rows, 2,000 bootstrap/permutation replicates, data SHA-256
 `a9c9a0cbe49cb592e535ecfae2629dce6bff077dabe783d79bfc56298f42a2cb`. H2 final
-run `e2a7e7a338e82c0cfee2` at HEAD `7ac5265` (doc-only edits present at run
-time; analysis code clean at that HEAD), same data/folds/reps. Commands:
+run `cb51f5afbc95335a65a4` at HEAD `fe632ff` (clean tree), same data/folds/reps. Commands:
 
 ```bash
 python3 -m experiments.runner --config configs/h1.json \
@@ -289,7 +286,7 @@ primary). The H1/H2 classification aggregate ΔAUC = 0.0 is a reconciliation
 issue, not a determinism warning. H3 full run was not completed (600 s foreground
 limit); per-window caches are resumable. The H2 per-combo/per-window feature
 caches now make clean reruns practical; the final H2 run
-`e2a7e7a338e82c0cfee2` uses them.
+`cb51f5afbc95335a65a4` uses them.
 
 ---
 
