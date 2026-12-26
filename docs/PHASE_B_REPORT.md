@@ -123,7 +123,7 @@ controls shuffled/wrong-window/future-perturbation, and error paths.
 
 UNKNOWN — (a) whether the pooled vs robust-median gap is driven by fold 3 alone
    or by other unstable folds in H2/H3 (all three corrected runs are complete;
-   H3 final run `ec391459b03b911bd930`); (b) the exact source of the remaining
+   pre-fix H3 run `ec391459b03b911bd930`); (b) the exact source of the remaining
    CI/p disagreements for the secondary classification targets, and whether a
    different block/permutation scheme changes them; (c) pre-fix MDE was null due
    to the lookup bug; it is fixed in `1d02bd7` and the `outputs_rerun4/`
@@ -216,6 +216,11 @@ performed.
 ---
 
 ## 3. Consolidated results
+
+Sections 3.1–3.3 document the corrected runs before the MDE lookup fix
+(`febb51ce33b289486c21`, `26f20dda00ab727b2a20`, `ec391459b03b911bd930`);
+§3.4 is the final post-fix rerun4 evidence. The primary/sensitivity/control
+results are identical across those runs; only the MDE fields differ.
 
 ### 3.1 Corrected H1 run `febb51ce33b289486c21`
 
