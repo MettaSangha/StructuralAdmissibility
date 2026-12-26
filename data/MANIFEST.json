@@ -1,0 +1,122 @@
+{
+  "schema": "structural-admissibility/binance-us-data-manifest/v1",
+  "generated_at_utc": "2026-12-26T06:30:55+00:00",
+  "repository": {
+    "head": "3ae3cd195c46fb4b4d4cbe108125fb402de36603",
+    "branch": "main",
+    "root": "C:\\Users\\metta\\Desktop\\StructuralAdmissibility"
+  },
+  "source": {
+    "exchange": "Binance.US",
+    "api_base_url": "https://api.binance.us/api/v3",
+    "endpoint": "https://api.binance.us/api/v3/klines",
+    "public": true,
+    "api_key_used": false,
+    "symbol": "BTCUSDT",
+    "interval": "1h",
+    "requested_start_utc": "2019-01-01T00:00:00Z",
+    "requested_end_utc": "latest complete bar at run time",
+    "resolved_first_bar_utc": "2019-09-23T08:00:00+00:00",
+    "resolved_last_bar_utc": "2026-12-26T06:00:00+00:00",
+    "latest_complete_bar_cutoff_utc": "2026-12-26T06:29:42.692+00:00",
+    "limit": 1000,
+    "pagination_rule": "startTime = last open time + 1h until a short page",
+    "request_count": 64,
+    "attempt_count": 64,
+    "retry_count": 0,
+    "pages": 64,
+    "incomplete_bars_dropped": 1,
+    "duplicate_rows_dropped": 0,
+    "earliest_available_note": "Binance.US BTC/USDT 1h history begins 2019-09-23T08:00:00Z; the requested 2019-01-01 start precedes available data. No backfill or fabrication was performed."
+  },
+  "dataset": {
+    "path": "C:\\Users\\metta\\Desktop\\StructuralAdmissibility\\data\\processed\\btcusdt_1h.csv",
+    "raw_path": "C:\\Users\\metta\\Desktop\\StructuralAdmissibility\\data\\raw\\btcusdt_1h_raw.csv",
+    "rows": 63568,
+    "first_timestamp": "2019-09-23T08:00:00+00:00",
+    "last_timestamp": "2026-12-26T05:00:00+00:00",
+    "timezone": "UTC",
+    "index": "DatetimeIndex (tz-aware UTC) on load",
+    "columns": [
+      "timestamp",
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume"
+    ],
+    "bytes": 4448956,
+    "sha256_canonical_file": "a9c9a0cbe49cb592e535ecfae2629dce6bff077dabe783d79bfc56298f42a2cb",
+    "sha256_canonical_rows": "c22bff43f22601cd66fd72ff37dc0d1cc2e79cbaa93a830ce5039bdc49dacd68"
+  },
+  "quality": {
+    "rows": 63568,
+    "duplicates": 0,
+    "duplicates_dropped_during_build": 0,
+    "incomplete_bars_dropped": 1,
+    "missing_or_irregular_bars": {
+      "missing_bars": 54,
+      "irregular_timestamp_rows": 0,
+      "gap_runs": 8,
+      "max_gap_bars": 10,
+      "gap_runs_over_one_bar": 8,
+      "policy": "No interpolation, no synthetic fallback, no deletion of valid bars. Missing hourly bars are reported and flagged; any gap longer than one bar is explicitly flagged. The canonical dataset contains only bars the exchange returned as complete."
+    },
+    "ohlc_violations": 0,
+    "nonpositive_prices": 0,
+    "negative_volume": 0,
+    "zero_volume": 33,
+    "nonfinite_values": 0,
+    "extreme_outliers": {
+      "rule": "|log(close_t / close_t-1)| > 0.1",
+      "count": 6,
+      "removed": false,
+      "note": "Reported, not removed or winsorised."
+    },
+    "is_clean": true,
+    "has_gaps": true
+  },
+  "gap_policy": "No interpolation, no synthetic fallback, no deletion of valid bars. Missing hourly bars are reported and flagged; any gap longer than one bar is explicitly flagged. The canonical dataset contains only bars the exchange returned as complete.",
+  "verification": {
+    "path": "C:\\Users\\metta\\Desktop\\StructuralAdmissibility\\data\\processed\\btcusdt_1h.csv",
+    "bytes": 4448956,
+    "sha256": "a9c9a0cbe49cb592e535ecfae2629dce6bff077dabe783d79bfc56298f42a2cb",
+    "columns": [
+      "timestamp",
+      "open",
+      "high",
+      "low",
+      "close",
+      "volume"
+    ],
+    "row_count_matches": true,
+    "sha256_matches": true,
+    "timestamp_parseable": true,
+    "utc_timezone": true,
+    "sorted": true,
+    "unique": true,
+    "no_duplicate_timestamps": true,
+    "no_missing_values": true,
+    "finite_values": true,
+    "positive_prices": true,
+    "nonnegative_volume": true,
+    "reserialises_identically": true,
+    "row_hash": "c22bff43f22601cd66fd72ff37dc0d1cc2e79cbaa93a830ce5039bdc49dacd68",
+    "ok": true
+  },
+  "requests_file": "C:\\Users\\metta\\Desktop\\StructuralAdmissibility\\data\\raw\\btcusdt_1h_request_log.jsonl",
+  "audit_json": "C:\\Users\\metta\\Desktop\\StructuralAdmissibility\\data\\audit\\btcusdt_1h_audit.json",
+  "report_markdown": "C:\\Users\\metta\\Desktop\\StructuralAdmissibility\\data\\BINANCE_US_AUDIT.md",
+  "environment": {
+    "python": "3.14.9",
+    "pandas": "3.0.2",
+    "numpy": "2.4.4"
+  },
+  "notes": [
+    "Canonical CSV contains six columns and a UTC DatetimeIndex on load.",
+    "Incomplete bars are excluded from the canonical file and counted.",
+    "Duplicate timestamps keep the last occurrence and are counted.",
+    "Extreme returns are reported, never removed or winsorised.",
+    "No interpolation, no synthetic fallback, no silent deletion."
+  ]
+}
