@@ -183,22 +183,29 @@ control for H1/H2/H3; independent recomputation of H1 per-fold deltas from
 row-weighted and differ from the unweighted fold mean by construction); MDE
 regression test for the metric-keyed bootstrap SE.
 
-VERIFIED — corrected H1 run `febb51ce33b289486c21` completed with 21,708
-prediction rows (10,854 per target), 10 folds, 0 skipped folds, 2,000
-bootstrap/permutation replicates, controls pass 3/3, sensitivity 2/2 passed,
-acceptance fail (see §3). Corrected H2 run `26f20dda00ab727b2a20` completed
-with the same row/fold/replicate counts, controls pass 3/3, sensitivity 2/2
-passed (one sign reversal), acceptance fail; its metrics are in §3.2.
-Corrected H3 run `ec391459b03b911bd930` completed with 32,562 prediction rows,
-10 folds, 0 skipped folds, controls pass 5/5, sensitivity 2/2 passed, acceptance
-fail; its metrics and secondary tables are in §3.3.
+VERIFIED — post-MDE-fix rerun4 is the final corrected evidence:
+H1 `08dc731f83a9e471b534` (HEAD `1d02bd72`; dirty `True` because report edits
+were present at run start, while code/config/data HEAD is `1d02bd7`) completed
+with 21,708 prediction rows, 10 folds, 0 skipped folds, 2,000 reps, controls
+pass 3/3, sensitivity 2/2, acceptance fail; MDE is 0.7524548579 (dr2) and
+0.0016284871 (dauc). H2 `808a60d5e5f1b20cf890` (HEAD `5bdb28c4`, clean)
+completed with the same row/fold/replicate counts, controls pass 3/3,
+sensitivity 2/2 (one sign reversal), acceptance fail; MDE is 0.0912160800
+(dr2) and 0.0016823245 (dauc). H3 `d23b032c621ecc22c49a` (HEAD `5bdb28c4`,
+clean) completed with 32,562 prediction rows, 10 folds, 0 skipped folds,
+controls pass 5/5, sensitivity 2/2, acceptance fail; MDE is
+0.0017911146 (dauc). The pre-fix corrected runs `febb51ce33b289486c21`,
+`26f20dda00ab727b2a20`, and `ec391459b03b911bd930` remain preserved; their
+primary/sensitivity/control results match rerun4, while their MDE fields are
+null from the lookup bug. See §3.4.
 
 COMMITTED — code, configs, tests, figure scripts, H1/H2/H3 figures/summary, and
-this report are committed locally. The H3 final artifacts are in
-`outputs_rerun3/`; corrected H1/H2 are in `outputs_rerun/`; the post-MDE-fix
-reruns are in `outputs_rerun4/` (in progress; not yet substituted). Historical
-runs remain in `outputs/`. Partial/intermediate corrected directories from
-killed or superseded attempts are retained but not cited as final results.
+this report are committed locally. The final post-MDE-fix results are in
+`outputs_rerun4/` (`08dc731f83a9e471b534`, `808a60d5e5f1b20cf890`,
+`d23b032c621ecc22c49a`); pre-fix corrected runs remain in `outputs_rerun/` and
+`outputs_rerun3/`. Historical runs remain in `outputs/`. Partial/intermediate
+corrected directories from killed or superseded attempts are retained but not
+cited as final results.
 
 PUBLISHED — nothing. No remote push, publish, or external distribution was
 performed.
@@ -386,7 +393,34 @@ p; the log-loss and regime-transition metrics are null. The result is
 negative/inconclusive for a robust incremental effect, not evidence of
 predictive harm.
 
-### 3.4 Historical pre-correction runs (preserved, not current conclusions)
+### 3.4 Post-MDE-fix rerun4 (final corrected results)
+
+The MDE lookup bug (`1d02bd7`) was fixed and all three corrected experiments
+were rerun under the same configurations, data, folds, and 2,000 replicates.
+`outputs_rerun4/` is the final corrected evidence; the pre-fix corrected runs
+in `outputs_rerun/` and `outputs_rerun3/` are preserved and their primary
+results match.
+
+| Run | HEAD | dirty | Primary pooled (95% CI) | p (BH) | Per-fold median | Mean | Positive / unstable | Sensitivity | Controls | Acceptance | MDE dr2 / dauc |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---|
+| `08dc731f83a9e471b534` (H1) | `1d02bd72` | True* | +0.431085 [−0.000302, +0.972489] | 0.753623 (0.753623) | +0.000301 | +0.443355 | 6/10, 1 unstable | 0.324322; 0.301665 | pass 3/0/0 | **fail** | 0.7524548579 / 0.0016284871 |
+| `808a60d5e5f1b20cf890` (H2) | `5bdb28c4` | False | −0.0526427 [−0.115746, −0.000149] | 0.638181 (0.757621) | −0.000144 | −0.0541987 | 2/10, 1 unstable | 0.019592; −0.0754015 | pass 3/0/0 | **fail** | 0.0912160800 / 0.0016823245 |
+| `d23b032c621ecc22c49a` (H3) | `5bdb28c4` | False | −0.00148789 [−0.002858, −0.000368] | 0.526237 (0.526237) | −0.001427 | −0.00149432 | 1/10, 0 unstable | −0.00105392; −0.00146236 | pass 5/0/0 | **fail** | — / 0.0017911146 |
+
+\* H1 rerun4 was started while report edits were uncommitted; its manifest
+records `dirty=True`, but the code/config/data HEAD is `1d02bd72`, and its
+primary/sensitivity/control results are identical to the pre-fix H1 run. H2/H3
+rerun4 manifests are clean. H3's MDE is reported for its primary AUC metric
+only; its secondary dr2 is not applicable to the classification target.
+
+FACT — rerun4 reproduces the pre-fix primary, CI, p/BH, per-fold median/mean,
+sensitivity, control, and acceptance outcomes exactly, and adds non-null MDEs.
+The negative/inconclusive verdicts are unchanged. The H1 pooled estimate is
+dominated by fold-3 contamination; the robust per-fold median (+0.000301) is
+below the +0.005 practical gate, so H1 remains `fail`/not supported. H2/H3
+are negative/inconclusive for robust incremental effects.
+
+### 3.5 Historical pre-correction runs (preserved, not current conclusions)
 
 FACT — old runs at HEAD `0b3a068` (clean tree) used the same data and 10 folds,
 2,000 reps, but predate the pooled/primary/sensitivity fixes:
@@ -533,13 +567,13 @@ robust incremental effects. No audit finding has changed these verdicts.
 
 1. Reconcile/report the remaining CI/p disagreements as limitations (H1
    secondary dauc, H2 primary, H3 primary). The MDE lookup bug is fixed in
-   `1d02bd7` with a regression test; the reruns in `outputs_rerun4/` populate
-   MDE. Pre-fix metrics with null MDE remain preserved and labeled. Do not
-   convert a CI exclusion into significance when the permutation/BH p-values
-   are large.
-2. After `outputs_rerun4/` completes, record its run IDs/MDEs as the final
-   corrected results, update the report, commit the report/code, and run the
-   full suite/self-test once more on the final commit.
+   `1d02bd7`; rerun4 MDEs are recorded in §3.4, so there is no longer a
+   non-estimable MDE from that bug. Pre-fix null-MDE metrics remain preserved
+   and labeled. Do not convert a CI exclusion into significance when the
+   permutation/BH p-values are large.
+2. Completed: rerun4 is the final corrected evidence; this report and the code
+   are committed locally. The remaining work is the next experiment decision,
+   not another rerun of H1–H3 under these configs.
 3. Decide the next experiment from the negative/inconclusive result: increase
    power/reduce unstable-fold conditioning, test alternative pre-registered
    measurements, or conclude no robust evidence. Do not assume the original
